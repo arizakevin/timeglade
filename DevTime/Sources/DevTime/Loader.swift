@@ -47,18 +47,12 @@ struct Loader {
         }
 
         var agent = 0.0
-        // Agent time carries the profile of the Claude profile it ran under when a DevTime profile has the same name.
-        var spanArgs: [Database.Arg] = [.double(Double(from)), .double(Double(to))]
-        var spanFilter = ""
-        if let profile {
-            spanArgs.append(.text(profile.lowercased()))
-            spanFilter = " AND LOWER(cprofile) = ?3"
-        }
         let spans = db.query("""
             SELECT project, SUM(MIN(end, ?2) - MAX(start, ?1)) FROM spans
-            WHERE end > ?1 AND start < ?2\(spanFilter) GROUP BY project
-            """, spanArgs) { ($0.text(0), $0.double(1)) }
-        for (project, secs) in spans where secs > 0 {
+            WHERE end > ?1 AND start < ?2 GROUP BY project
+            """, [.double(Double(from)), .double(Double(to))]) { ($0.text(0), $0.double(1)) }
+        // Claude's agent time isn't tagged with a profile, so it only shows when every profile is shown.
+        for (project, secs) in spans where secs > 0 && profile == nil {
             var p = byProject[project] ?? ProjectTotal(id: project)
             p.agent = secs
             byProject[project] = p

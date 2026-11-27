@@ -118,35 +118,7 @@ final class Engine: @unchecked Sendable {
         }
         let feat = config.features
         // Project time needs the Claude Code logs and the tick builder; skip both while the Projects tab is hidden.
-        // Claude profiles (work, personal, ...) become DevTime profiles of the same name, so their time is tagged automatically.
-        let claudeProfiles = AppPaths.claudeLogRoots(extra: []).map { ClaudeIngest.claudeProfile(path: $0.path + "/") }.filter { !$0.isEmpty }
-        if claudeProfiles.contains(where: { n in !config.profiles.contains { $0.lowercased() == n.lowercased() } }) {
-            var cfg = EngineConfig.load()
-            for n in claudeProfiles where !cfg.profiles.contains(where: { $0.lowercased() == n.lowercased() }) { cfg.profiles.append(n) }
-            cfg.save()
-            config = cfg
-            resolver = ProjectResolver(config: cfg)
-        }
-        // One-time: re-read the claude-profile logs so their spans and prompts record which profile they ran under.
-        var retag = false
-        if db.meta("cprofile_v1") == nil {
-            db.exec("DELETE FROM claude_files WHERE path LIKE '%/claude-profiles/%'")
-            retag = true
-        }
         if feat.projects { ClaudeIngest(db: db, resolver: resolver).run() }
-        if retag, feat.projects {
-            let nowTs = Date().timeIntervalSince1970
-            let from = (((nowTs - 21 * 86400) / 30).rounded(.down)) * 30
-            let to = ((nowTs - Self.settle) / 30).rounded(.down) * 30
-            let rows = TickBuilder.build(db: db, resolver: resolver, start: from, end: to)
-            db.transaction {
-                for r in rows where !r.profile.isEmpty {
-                    db.exec("UPDATE ticks SET profile = ? WHERE ts = ? AND project = ? AND mode = ?",
-                            [.text(r.profile), .int(r.ts), .text(r.project), .text(r.mode)])
-                }
-            }
-            db.setMeta("cprofile_v1", "1")
-        } else if retag { db.setMeta("cprofile_v1", "1") }
 
         // A new Claude log folder appeared (for example a new claude-profile): fill the last 21 days with the agent time
         // found there. Slots that already have a label are left alone, so nothing is counted twice.

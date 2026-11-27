@@ -111,7 +111,6 @@ final class Store: ObservableObject {
     func refresh() {
         health.accessibility = WindowSampler.accessibilityTrusted
         health.lastSample = engine?.lastSampleAt
-        if let names = engine?.config.profiles, names != profiles { profiles = names }   // claude-profiles add profiles automatically
         refreshToken += 1
         let token = refreshToken
         let (p, l, f) = (period, lens, filterProfile)
