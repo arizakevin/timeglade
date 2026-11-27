@@ -44,7 +44,7 @@ final class StatusItemController: NSObject {
         panel.onResignKey = { [weak self] in self?.closePopover() }
 
         let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-        blur.material = .popover
+        blur.material = .menu
         blur.blendingMode = .behindWindow
         blur.state = .active
         blur.wantsLayer = true
