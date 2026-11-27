@@ -1,6 +1,9 @@
 import AppKit
 import SwiftUI
 
+/// Corner radius of the menu-bar panel, the same as the system's MenuBarExtra panel.
+private let panelCornerRadius: CGFloat = 16
+
 /// The borderless, translucent panel that menu-bar apps such as Control Center use: rounded corners, system blur, no arrow.
 private final class MenuPanel: NSPanel {
     var onResignKey: (() -> Void)?
@@ -8,6 +11,23 @@ private final class MenuPanel: NSPanel {
     override var canBecomeMain: Bool { false }
     override func resignKey() { super.resignKey(); onResignKey?() }
     override func cancelOperation(_ sender: Any?) { close() }
+
+    /// The window's shape. The window server clips the panel to this mask and draws its edge and shadow from it, as it does
+    /// for the system's MenuBarExtra panel (which overrides the same AppKit hook). Without it a borderless window is a
+    /// rectangle to the window server, so its edge and shadow show as square corners outside the rounded glass.
+    @objc(_cornerMask) func cornerMask() -> NSImage { Self.cornerMask }
+
+    private static let cornerMask: NSImage = {
+        let r = panelCornerRadius
+        let image = NSImage(size: NSSize(width: 2 * r + 1, height: 2 * r + 1), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r)   // stretches to any panel size
+        image.resizingMode = .stretch
+        return image
+    }()
 }
 
 /// A dark wash over the blur in dark mode (menus and panels from other apps are darker than the bare material); nothing in light mode.
@@ -23,16 +43,13 @@ private final class TintView: NSView {
 }
 
 /// SwiftUI content on the system's Liquid Glass (macOS 26), or on a dark blur on older systems.
+/// The window's own shape clips it (the panel's corner mask, or a titled window's frame); `radius` only shapes the glass edge.
 @MainActor
 func glassBacked<Content: View>(_ content: Content, size: NSSize, radius: CGFloat) -> NSView {
     let hosting = NSHostingView(rootView: content)
     hosting.sizingOptions = []                 // the container's size decides, not the SwiftUI ideal size
     hosting.frame = NSRect(origin: .zero, size: size)
     hosting.autoresizingMask = [.width, .height]
-    hosting.wantsLayer = true                  // clip the content to the same rounded shape, so no square corners show
-    hosting.layer?.cornerRadius = radius
-    hosting.layer?.cornerCurve = .continuous
-    hosting.layer?.masksToBounds = true
     if #available(macOS 26.0, *) {
         let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
         glass.cornerRadius = radius
@@ -43,10 +60,6 @@ func glassBacked<Content: View>(_ content: Content, size: NSSize, radius: CGFloa
     blur.material = .menu
     blur.blendingMode = .behindWindow
     blur.state = .active
-    blur.wantsLayer = true
-    blur.layer?.cornerRadius = radius
-    blur.layer?.cornerCurve = .continuous
-    blur.layer?.masksToBounds = true
     let tint = TintView(frame: blur.bounds)
     tint.autoresizingMask = [.width, .height]
     blur.addSubview(tint)
@@ -87,7 +100,7 @@ final class StatusItemController: NSObject {
         panel.collectionBehavior = [.transient, .moveToActiveSpace, .fullScreenAuxiliary]
         panel.onResignKey = { [weak self] in self?.closePopover() }
 
-        panel.contentView = glassBacked(content, size: size, radius: 16)
+        panel.contentView = glassBacked(content, size: size, radius: panelCornerRadius)
     }
 
     func setTitle(_ text: String) { statusItem.button?.title = text.isEmpty ? "" : " " + text }
@@ -115,7 +128,6 @@ final class StatusItemController: NSObject {
         panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
-        DispatchQueue.main.async { [weak panel] in panel?.invalidateShadow() }
     }
 
     func closePopover() {
