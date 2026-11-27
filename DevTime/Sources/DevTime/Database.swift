@@ -79,6 +79,9 @@ final class Database {
         for s in statements { exec(s) }
         // Newer columns on older databases.
         ensureColumn("ticks", "profile", "TEXT DEFAULT ''")
+        // Which claude-profile (work, personal, ...) a Claude Code session ran under; "" = the default ~/.claude folder.
+        ensureColumn("spans", "cprofile", "TEXT DEFAULT ''")
+        ensureColumn("prompts", "cprofile", "TEXT DEFAULT ''")
         ensureColumn("samples", "mic", "INTEGER DEFAULT 0")
         ensureColumn("samples", "call", "TEXT DEFAULT ''")
         // The usage rollup gained a profile dimension: it is derived from samples, so rebuild it.

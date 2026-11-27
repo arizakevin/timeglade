@@ -21,7 +21,7 @@ enum TickBuilder {
         "Zen": "browsing", "Google Chrome": "browsing", "Safari": "browsing", "Arc": "browsing",
     ]
 
-    private struct SpanRow { var start: Double; var end: Double; var project: String }
+    private struct SpanRow { var start: Double; var end: Double; var project: String; var cp: String }
 
     static func build(db: Database, resolver: ProjectResolver, start: Double, end: Double) -> [TickRow] {
         let cfg = resolver.config
@@ -29,10 +29,10 @@ enum TickBuilder {
         let pre = start - sticky
         let toolApps = Set(cfg.toolApps), claudeApps = Set(cfg.claudeApps), ignoreApps = Set(cfg.ignoreApps)
 
-        let spans = db.query("SELECT start, end, project FROM spans WHERE end >= ? AND start <= ? ORDER BY start",
-                             [.double(pre), .double(end)]) { SpanRow(start: $0.double(0), end: $0.double(1), project: $0.text(2)) }
-        let prompts = db.query("SELECT ts, project FROM prompts WHERE ts >= ? AND ts <= ? ORDER BY ts",
-                               [.double(pre - sticky), .double(end)]) { ($0.double(0), $0.text(1)) }
+        let spans = db.query("SELECT start, end, project, cprofile FROM spans WHERE end >= ? AND start <= ? ORDER BY start",
+                             [.double(pre), .double(end)]) { SpanRow(start: $0.double(0), end: $0.double(1), project: $0.text(2), cp: $0.text(3)) }
+        let prompts = db.query("SELECT ts, project, cprofile FROM prompts WHERE ts >= ? AND ts <= ? ORDER BY ts",
+                               [.double(pre - sticky), .double(end)]) { ($0.double(0), $0.text(1), $0.text(2)) }
         let promptTimes = prompts.map { $0.0 }
 
         var buckets: [Int: [Sample]] = [:]
@@ -48,7 +48,7 @@ enum TickBuilder {
             live.removeAll { $0.end < t }
             return live.max { $0.start < $1.start }
         }
-        func lastPrompt(at t: Double) -> (Double, String)? {
+        func lastPrompt(at t: Double) -> (Double, String, String)? {
             var lo = 0, hi = promptTimes.count
             while lo < hi { let m = (lo + hi) / 2; if promptTimes[m] <= t { lo = m + 1 } else { hi = m } }
             let i = lo - 1
@@ -56,6 +56,9 @@ enum TickBuilder {
         }
 
         let timeline = ProfileTimeline(db: db)
+        // A Claude profile named like a DevTime profile ("work") tags the time it produced with that profile.
+        let names = Dictionary(cfg.profiles.map { ($0.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
+        func mapped(_ cp: String) -> String? { cp.isEmpty ? nil : names[cp.lowercased()] }
         var rows: [TickRow] = []
         var lastProject: String?
         var lastProjectT = -Double.infinity
@@ -63,6 +66,7 @@ enum TickBuilder {
         while Double(t) < end {
             let td = Double(t)
             var row: TickRow?
+            var claudeProfile = ""
             if let samples = buckets[t / tick], !samples.isEmpty {
                 let awake = samples.filter { $0.idle < cfg.afkSeconds }
                 if awake.count * 2 >= samples.count, !awake.isEmpty {
@@ -74,6 +78,7 @@ enum TickBuilder {
                         if project == nil, toolApps.contains(w.app) {
                             if claudeApps.contains(w.app), let lp = lastPrompt(at: td), lp.1 != "other" {
                                 project = lp.1
+                                claudeProfile = lp.2
                             } else if td - lastProjectT <= sticky {
                                 project = lastProject
                             }
@@ -89,8 +94,9 @@ enum TickBuilder {
             }
             if row == nil, let a = agent(at: td) {
                 row = TickRow(ts: Int64(t), project: a.project, mode: "background", app: "Claude", category: backgroundCategory)
+                claudeProfile = a.cp
             }
-            if var row, Double(t) >= start { row.profile = timeline.at(td); rows.append(row) }
+            if var row, Double(t) >= start { row.profile = mapped(claudeProfile) ?? timeline.at(td); rows.append(row) }
             t += tick
         }
         return rows

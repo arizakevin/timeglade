@@ -9,7 +9,7 @@ final class ClaudeIngest {
     private let db: Database
     private let resolver: ProjectResolver
 
-    private struct Span { var session: String; var project: String; var start: Double; var end: Double }
+    private struct Span { var session: String; var project: String; var start: Double; var end: Double; var cp = "" }
     private struct Event { var t: Double; var human: Bool; var cwd: String?; var sid: String }
 
     init(db: Database, resolver: ProjectResolver) {
@@ -22,7 +22,7 @@ final class ClaudeIngest {
     func run() -> Int {
         var stored: [String: (offset: Int, span: Span?)] = [:]
         for row in db.query("SELECT path, offset, span_session, span_start, span_end, span_project FROM claude_files", [], { s -> (String, Int, Span?) in
-            let span: Span? = s.text(2).isEmpty ? nil : Span(session: s.text(2), project: s.text(5), start: s.double(3), end: s.double(4))
+            let span: Span? = s.text(2).isEmpty ? nil : Span(session: s.text(2), project: s.text(5), start: s.double(3), end: s.double(4), cp: Self.claudeProfile(path: s.text(0)))
             return (s.text(0), Int(s.int(1)), span)
         }) { stored[row.0] = (row.1, row.2) }
 
@@ -45,6 +45,7 @@ final class ClaudeIngest {
         guard let data = try? Data(contentsOf: file, options: .mappedIfSafe), data.count > offset else { return false }
         let isSub = file.path.contains("/subagents/")
         let stem = file.deletingPathExtension().lastPathComponent
+        let cp = Self.claudeProfile(path: file.path)
         var events: [Event] = []
         var consumed = offset
 
@@ -71,25 +72,28 @@ final class ClaudeIngest {
             if e.human {
                 prompts.append((e.t, project, e.sid))
                 if let c = cur { finished.append(c) }
-                cur = Span(session: e.sid, project: project, start: e.t, end: e.t)
+                cur = Span(session: e.sid, project: project, start: e.t, end: e.t, cp: cp)
             } else if var c = cur, e.t - c.end <= Self.toolGap {
                 c.end = max(c.end, e.t)
                 cur = c
             } else {
                 if let c = cur { finished.append(c) }
-                cur = Span(session: e.sid, project: project, start: e.t, end: e.t)
+                cur = Span(session: e.sid, project: project, start: e.t, end: e.t, cp: cp)
             }
         }
 
         db.transaction {
             for s in finished + (cur.map { [$0] } ?? []) where s.end > s.start {
                 db.exec("""
-                    INSERT INTO spans (session, start, end, project) VALUES (?, ?, ?, ?)
-                    ON CONFLICT(session, start) DO UPDATE SET end = MAX(end, excluded.end), project = excluded.project
-                    """, [.text(s.session), .double(s.start), .double(s.end), .text(s.project)])
+                    INSERT INTO spans (session, start, end, project, cprofile) VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(session, start) DO UPDATE SET end = MAX(end, excluded.end), project = excluded.project, cprofile = excluded.cprofile
+                    """, [.text(s.session), .double(s.start), .double(s.end), .text(s.project), .text(cp)])
             }
             for p in prompts {
-                db.exec("INSERT OR IGNORE INTO prompts (ts, project, session) VALUES (?, ?, ?)", [.double(p.0), .text(p.1), .text(p.2)])
+                db.exec("""
+                    INSERT INTO prompts (ts, project, session, cprofile) VALUES (?, ?, ?, ?)
+                    ON CONFLICT(ts, session) DO UPDATE SET cprofile = excluded.cprofile
+                    """, [.double(p.0), .text(p.1), .text(p.2), .text(cp)])
             }
             db.exec("""
                 INSERT OR REPLACE INTO claude_files (path, offset, span_session, span_start, span_end, span_project)
@@ -98,6 +102,12 @@ final class ClaudeIngest {
                       .double(cur?.end ?? 0), .text(cur?.project ?? "")])
         }
         return true
+    }
+
+    /// "~/.local/share/claude-profiles/work/projects/..." -> "work"; the default folder -> "".
+    static func claudeProfile(path: String) -> String {
+        guard let r = path.range(of: "/claude-profiles/") else { return "" }
+        return String(path[r.upperBound...].prefix { $0 != "/" })
     }
 
     private static func parse(_ line: Data, isSub: Bool, fallbackSession: String) -> Event? {
