@@ -10,7 +10,7 @@ struct MainView: View {
     @State private var showSettings = false
 
     private var chartHeight: CGFloat { windowed ? 170 : 96 }
-    private var big: CGFloat { windowed ? 44 : 34 }
+    private var big: CGFloat { windowed ? 40 : 30 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -82,7 +82,7 @@ struct MainView: View {
     private func projects(_ s: Summary) -> some View {
         let rows = s.projects.filter { $0.total > 0 }
         let scale = rows.map(\.total).max() ?? 1
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Projects").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 Spacer()
@@ -93,7 +93,7 @@ struct MainView: View {
                 }
             }
             ScrollView {
-                VStack(alignment: .leading, spacing: 11) {
+                VStack(alignment: .leading, spacing: 14) {
                     if rows.isEmpty {
                         Text("Nothing tracked in this period yet").font(.system(size: 12)).foregroundStyle(.secondary)
                     }

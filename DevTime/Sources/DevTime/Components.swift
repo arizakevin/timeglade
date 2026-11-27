@@ -25,15 +25,15 @@ struct TimeChart: View {
             BarMark(x: .value("Date", p.date, unit: unit),
                     y: .value("Hours", p.hours))
                 .foregroundStyle(by: .value("Mode", p.mode))
-                .cornerRadius(2)
+                .cornerRadius(3)
         }
         .chartForegroundStyleScale(domain: ["Active", "Background"], range: [Theme.active, Theme.background])
         .chartLegend(.hidden)
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(.quaternary)
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Color.primary.opacity(0.08))
                 AxisValueLabel {
-                    if let h = v.as(Double.self) { Text("\(Int(h))h").font(.system(size: 9)).foregroundStyle(.secondary) }
+                    if let h = v.as(Double.self) { Text("\(Int(h))h").font(.system(size: 10)).foregroundStyle(.tertiary) }
                 }
             }
         }
@@ -41,7 +41,7 @@ struct TimeChart: View {
             AxisMarks(values: .automatic(desiredCount: unit == .month ? 6 : 7)) { v in
                 AxisValueLabel(centered: true) {
                     if let d = v.as(Date.self) {
-                        Text(d, format: xFormat).font(.system(size: 9)).foregroundStyle(.secondary)
+                        Text(d, format: xFormat).font(.system(size: 10)).foregroundStyle(.tertiary)
                     }
                 }
             }
@@ -75,7 +75,7 @@ struct SplitBar: View {
     let active: TimeInterval
     let background: TimeInterval
     let scale: TimeInterval
-    var height: CGFloat = 5
+    var height: CGFloat = 3
 
     var body: some View {
         GeometryReader { g in
@@ -86,7 +86,7 @@ struct SplitBar: View {
                 Rectangle().fill(Theme.background).frame(width: w * background / s)
                 Spacer(minLength: 0)
             }
-            .background(Color.primary.opacity(0.07))
+            .background(Color.primary.opacity(0.06))
             .clipShape(Capsule())
         }
         .frame(height: height)
@@ -100,12 +100,12 @@ struct ProjectRow: View {
     var detailed = false
 
     var body: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 8) {
+        VStack(spacing: 5) {
+            HStack(spacing: 10) {
                 ProjectIconView(name: project.id, size: 20)
-                Text(project.id).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                Text(project.id).font(.system(size: 13)).lineLimit(1)
                 Spacer()
-                Text(Fmt.duration(project.total)).font(.system(size: 13)).monospacedDigit()
+                Text(Fmt.duration(project.total)).font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
             }
             SplitBar(active: project.active, background: project.background, scale: scale)
             if detailed {
@@ -141,15 +141,15 @@ struct TotalsHeader: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(Fmt.duration(summary.total, empty: "0m"))
-                    .font(.system(size: big, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .font(.system(size: big, weight: .medium)).monospacedDigit()
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(Fmt.range(summary)).font(.system(size: 11)).foregroundStyle(.secondary)
                     if let prev = summary.previousTotal, prev > 0, summary.period != .all {
                         let diff = summary.total - prev
                         Text("\(diff >= 0 ? "+" : "−")\(Fmt.duration(abs(diff), empty: "0m")) vs \(summary.period.comparisonLabel)")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(diff >= 0 ? Theme.active : Color.orange)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -178,7 +178,7 @@ struct UsageHeader: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(Fmt.duration(usage.total, empty: "0m"))
-                    .font(.system(size: big, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .font(.system(size: big, weight: .medium)).monospacedDigit()
                 Spacer()
                 Text(Fmt.range(period: usage.period, interval: usage.interval)).font(.system(size: 11)).foregroundStyle(.secondary)
             }
@@ -199,7 +199,7 @@ struct UsageList: View {
     private var rows: [UsageRow] { limit.map { Array(usage.rows.prefix($0)) } ?? usage.rows }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 14) {
             switch usage.lens {
             case .pages where groupPages: grouped
             case .sites: sites
@@ -212,16 +212,16 @@ struct UsageList: View {
 
     private var flat: some View {
         let scale = rows.map(\.seconds).max() ?? 1
-        return VStack(alignment: .leading, spacing: 11) {
+        return VStack(alignment: .leading, spacing: 14) {
             if rows.isEmpty { Text(emptyText).font(.system(size: 12)).foregroundStyle(.secondary) }
             ForEach(rows) { r in
                 VStack(spacing: 4) {
                     HStack(spacing: 8) {
                         icon(for: r)
-                        Text(r.label).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                        Text(r.label).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
                         if let d = r.detail, !d.isEmpty { Text(d).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
                         Spacer(minLength: 6)
-                        Text(Fmt.duration(r.seconds)).font(.system(size: 13)).monospacedDigit()
+                        Text(Fmt.duration(r.seconds)).font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
                     }
                     SplitBar(active: r.seconds, background: 0, scale: scale)
                 }
@@ -244,7 +244,7 @@ struct UsageList: View {
 
     private var sites: some View {
         let scale = rows.map(\.seconds).max() ?? 1
-        return VStack(alignment: .leading, spacing: 11) {
+        return VStack(alignment: .leading, spacing: 14) {
             if rows.isEmpty { Text(emptyText).font(.system(size: 12)).foregroundStyle(.secondary) }
             ForEach(rows) { r in
                 let pages = usage.pagesBySite[r.label] ?? usage.pagesBySite[r.id] ?? []
@@ -265,7 +265,7 @@ struct UsageList: View {
         let groups = usage.pagesBySite.map { (site: $0.key, pages: $0.value, total: $0.value.reduce(0) { $0 + $1.seconds }) }
             .sorted { $0.total > $1.total }
         let scale = groups.first?.total ?? 1
-        return VStack(alignment: .leading, spacing: 11) {
+        return VStack(alignment: .leading, spacing: 14) {
             if groups.isEmpty { Text(emptyText).font(.system(size: 12)).foregroundStyle(.secondary) }
             ForEach(groups, id: \.site) { g in
                 VStack(alignment: .leading, spacing: 6) {
@@ -288,7 +288,7 @@ struct UsageList: View {
                     Image(systemName: isOpen ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(hasPages ? Color.secondary : Color.clear).frame(width: 10)
                     SiteIconView(label: label, size: 20)
-                    Text(label).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                    Text(label).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 6)
                     Text(Fmt.duration(seconds)).font(.system(size: 13)).monospacedDigit()
                 }

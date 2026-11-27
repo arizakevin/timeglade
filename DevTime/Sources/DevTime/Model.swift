@@ -103,8 +103,9 @@ struct Summary {
 }
 
 enum Theme {
-    static let active = Color(red: 0.20, green: 0.80, blue: 0.58)
-    static let background = Color(red: 0.55, green: 0.48, blue: 0.98)
+    /// One hue: time at the keyboard is the solid accent, background time the same accent, lighter.
+    static let active = Color.accentColor
+    static let background = Color.accentColor.opacity(0.45)
     static let modeScale: KeyValuePairs<String, Color> = ["Active": active, "Background": background]
 
     private static let palette: [Color] = [
