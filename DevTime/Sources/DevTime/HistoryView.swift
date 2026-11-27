@@ -11,7 +11,18 @@ struct HistoryView: View {
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
 
-            if let s = store.summary {
+            Picker("", selection: $store.lens) {
+                ForEach(Lens.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
+
+            if store.lens != .projects, let u = store.usage {
+                UsageHeader(usage: u, big: 44)
+                TimeChart(usage: u, height: 200)
+                ScrollView { UsageList(usage: u).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 8) }
+                Text("Time counts only while you were at the keyboard (input within the last 3 minutes). Sites and pages come from the browser address bar and window titles. Private or incognito windows are never recorded, only that a browser was open.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else if let s = store.summary {
                 TotalsHeader(summary: s, big: 44)
                 TimeChart(summary: s, height: 200)
                 Table(s.projects) {

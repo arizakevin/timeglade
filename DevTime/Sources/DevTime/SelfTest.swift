@@ -29,6 +29,21 @@ enum SelfTest {
         }
     }
 
+    /// Recomputes the usage rollup from the samples in DEVTIME_DATA_DIR and prints the top apps, sites and pages.
+    static func rollup() {
+        guard let db = Database(path: AppPaths.database, readOnly: false) else { print("cannot open db"); return }
+        db.createSchema()
+        Rollup.refresh(db: db, config: EngineConfig.load())
+        let rows = db.query("SELECT day, kind, key, label, seconds FROM usage ORDER BY day DESC, kind, seconds DESC", [],
+                            { ($0.text(0), $0.text(1), $0.text(2), $0.text(3), Int($0.int(4))) })
+        var shown: [String: Int] = [:]
+        for (day, kind, key, label, secs) in rows {
+            let k = day + kind
+            shown[k, default: 0] += 1
+            if shown[k]! <= 6 { print("\(day) \(kind.padding(toLength: 5, withPad: " ", startingAt: 0)) \(String(format: "%5.1f", Double(secs) / 60)) min  \(label.prefix(60))\(kind == "page" ? "  [\(key.components(separatedBy: "|")[0])]" : "")") }
+        }
+    }
+
     /// Runs the real engine for N seconds, then prints what it recorded. Use DEVTIME_SETTLE=5 for quick results.
     static func live(_ args: [String]) {
         let seconds = Double(arg("--test-live", args) ?? "") ?? 40

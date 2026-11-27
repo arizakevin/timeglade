@@ -32,6 +32,42 @@ enum WindowSampler {
         }
     }
 
+    private static let privateWindow = try! NSRegularExpression(pattern: "private browsing|incognito|inprivate|private window", options: [.caseInsensitive])
+
+    private static func attribute(_ el: AXUIElement, _ name: String) -> CFTypeRef? {
+        var v: CFTypeRef?
+        return AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success ? v : nil
+    }
+
+    /// Reads the address bar of a browser window (Firefox-based browsers such as Zen don't expose the page address
+    /// any other way). Looks through the window's toolbar for a text field that is the address bar.
+    static func addressBarURL(in window: AXUIElement) -> String? {
+        let deadline = Date().addingTimeInterval(0.25)
+        var queue: [(AXUIElement, Int)] = [(window, 0)]
+        var visited = 0
+        while !queue.isEmpty, visited < 1500, Date() < deadline {
+            let (el, depth) = queue.removeFirst()
+            visited += 1
+            let role = attribute(el, kAXRoleAttribute) as? String
+            if role == (kAXTextFieldRole as String) || role == (kAXComboBoxRole as String) {
+                let ident = (attribute(el, "AXIdentifier") as? String) ?? ""
+                let desc = ((attribute(el, kAXDescriptionAttribute) as? String) ?? "").lowercased()
+                let label = ((attribute(el, kAXTitleAttribute) as? String) ?? "").lowercased()
+                if ident.contains("urlbar") || desc.contains("address") || label.contains("address") || desc.contains("search or enter") {
+                    if let v = attribute(el, kAXValueAttribute) as? String, !v.isEmpty {
+                        let t = v.trimmingCharacters(in: .whitespaces)
+                        if t.contains("://") || t.hasPrefix("about:") { return t }
+                        return t.contains(" ") ? t : "https://" + t
+                    }
+                }
+            }
+            if depth < 9, let kids = attribute(el, kAXChildrenAttribute) as? [AXUIElement] {
+                for k in kids { queue.append((k, depth + 1)) }
+            }
+        }
+        return nil
+    }
+
     static func current(now: Double = Date().timeIntervalSince1970) -> Sample? {
         guard let app = NSWorkspace.shared.frontmostApplication, let name = app.localizedName else { return nil }
         var title = "", url = ""
@@ -48,6 +84,9 @@ enum WindowSampler {
                 if AXUIElementCopyAttributeValue(w, kAXTitleAttribute as CFString, &t) == .success { title = (t as? String) ?? "" }
                 var d: CFTypeRef?
                 if AXUIElementCopyAttributeValue(w, kAXDocumentAttribute as CFString, &d) == .success { url = (d as? String) ?? "" }
+                if url.isEmpty, Rollup.browsers.contains(name) { url = addressBarURL(in: w) ?? "" }
+                // Private windows: remember only that a browser was in use, never the page.
+                if privateWindow.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)) != nil { title = ""; url = "" }
             }
         }
         return Sample(ts: now, app: name, title: title, url: url, idle: idleSeconds())

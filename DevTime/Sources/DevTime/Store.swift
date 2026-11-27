@@ -12,6 +12,8 @@ struct Health: Equatable {
 @MainActor
 final class Store: ObservableObject {
     @Published var period: Period = .week { didSet { refresh() } }
+    @Published var lens: Lens = .projects { didSet { refresh() } }
+    @Published private(set) var usage: UsageSummary?
     @Published private(set) var summary: Summary?
     @Published private(set) var todayTotal: TimeInterval = 0
     @Published var health = Health()
@@ -49,6 +51,7 @@ final class Store: ObservableObject {
         databaseMissing = false
         let loader = Loader(db: db)
         summary = loader.summary(period)
+        usage = lens == .projects ? nil : loader.usage(period, lens: lens)
         todayTotal = loader.todayTotal()
         health.lastProcessed = loader.lastSync()
     }

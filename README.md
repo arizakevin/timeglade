@@ -10,6 +10,12 @@ front app + window title + idle time (every 5 s)  ─┐
 Claude Code logs  (~/.claude/projects/**/*.jsonl)  ─┴─► 30-second ticks ─► devtime.db ─► menu bar + Details window
 ```
 
+Beyond the dev lens, DevTime is a general time tracker. The popover and Details window switch between
+**Projects**, **Apps**, **Sites** (and **Pages** in Details): time at the computer per app, per website and per page title,
+from the same samples (only counted while you were at the keyboard). Sites come from the browser address bar when
+macOS exposes it, otherwise from the window title. Private/incognito windows are never recorded (only that a browser was open).
+A daily rollup (`usage` table) is kept forever; the raw titles are deleted after 30 days.
+
 Each 30 s slot gets exactly one label, so totals never double count:
 
 1. You're at the keyboard (input in the last 3 min) and the front window names a project (title or URL), or it's a

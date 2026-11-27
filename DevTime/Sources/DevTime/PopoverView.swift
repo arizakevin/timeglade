@@ -13,8 +13,21 @@ struct PopoverView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
 
+            Picker("", selection: $store.lens) {
+                ForEach(Lens.allCases.filter { $0 != .pages }) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+
             if store.databaseMissing {
                 missing
+            } else if store.lens != .projects, let u = store.usage {
+                UsageHeader(usage: u)
+                TimeChart(usage: u)
+                ScrollView { UsageList(usage: u).frame(maxWidth: .infinity, alignment: .leading) }
+                    .scrollIndicators(.never)
+                    .frame(maxHeight: .infinity, alignment: .top)
             } else if let s = store.summary {
                 TotalsHeader(summary: s)
                 TimeChart(summary: s)

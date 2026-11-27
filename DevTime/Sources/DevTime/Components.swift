@@ -3,12 +3,22 @@ import Charts
 
 /// Stacked Active / Background bars over time.
 struct TimeChart: View {
-    let summary: Summary
+    let points: [ChartPoint]
+    let unit: Calendar.Component
+    let period: Period
     var height: CGFloat = 96
 
+    init(summary: Summary, height: CGFloat = 96) {
+        points = summary.points; unit = summary.bucketUnit; period = summary.period; self.height = height
+    }
+
+    init(usage: UsageSummary, height: CGFloat = 96) {
+        points = usage.points; unit = usage.bucketUnit; period = usage.period; self.height = height
+    }
+
     var body: some View {
-        Chart(summary.points) { p in
-            BarMark(x: .value("Date", p.date, unit: summary.bucketUnit),
+        Chart(points) { p in
+            BarMark(x: .value("Date", p.date, unit: unit),
                     y: .value("Hours", p.hours))
                 .foregroundStyle(by: .value("Mode", p.mode))
                 .cornerRadius(2)
@@ -24,7 +34,7 @@ struct TimeChart: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: summary.bucketUnit == .month ? 6 : 7)) { v in
+            AxisMarks(values: .automatic(desiredCount: unit == .month ? 6 : 7)) { v in
                 AxisValueLabel(centered: true) {
                     if let d = v.as(Date.self) {
                         Text(d, format: xFormat).font(.system(size: 9)).foregroundStyle(.secondary)
@@ -36,7 +46,7 @@ struct TimeChart: View {
     }
 
     private var xFormat: Date.FormatStyle {
-        switch (summary.period, summary.bucketUnit) {
+        switch (period, unit) {
         case (_, .month): .dateTime.month(.abbreviated)
         case (.all, _): .dateTime.day().month(.abbreviated)
         case (.month, _): .dateTime.day()
@@ -133,5 +143,59 @@ struct TotalsHeader: View {
                 LegendDot(color: Theme.background, text: "Background \(Fmt.duration(summary.background, empty: "0m"))")
             }
         }
+    }
+}
+
+/// Header for the Apps / Sites / Pages views: total computer time for the period.
+struct UsageHeader: View {
+    let usage: UsageSummary
+    var big: CGFloat = 34
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Fmt.duration(usage.total, empty: "0m"))
+                    .font(.system(size: big, weight: .semibold, design: .rounded)).monospacedDigit()
+                Spacer()
+                Text(Fmt.range(period: usage.period, interval: usage.interval)).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            LegendDot(color: Theme.active, text: "At the computer (any app, any site)")
+        }
+    }
+}
+
+/// Ranked list with a bar per row.
+struct UsageList: View {
+    let usage: UsageSummary
+    var limit: Int? = nil
+
+    private var rows: [UsageRow] { limit.map { Array(usage.rows.prefix($0)) } ?? usage.rows }
+
+    var body: some View {
+        let scale = rows.map(\.seconds).max() ?? 1
+        VStack(alignment: .leading, spacing: 11) {
+            if rows.isEmpty {
+                Text(emptyText).font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            ForEach(rows) { r in
+                VStack(spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(r.label).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                        if let d = r.detail, !d.isEmpty {
+                            Text(d).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 6)
+                        Text(Fmt.duration(r.seconds)).font(.system(size: 13)).monospacedDigit()
+                    }
+                    SplitBar(active: r.seconds, background: 0, scale: scale)
+                }
+                .help("\(Int((r.seconds / max(usage.total, 1) * 100).rounded()))% of computer time")
+            }
+        }
+    }
+
+    private var emptyText: String {
+        usage.lens == .apps ? "Nothing recorded in this period yet"
+        : "No browser time recorded in this period yet. Allow window titles and use a browser for a while."
     }
 }

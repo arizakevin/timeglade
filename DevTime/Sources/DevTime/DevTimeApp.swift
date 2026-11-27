@@ -14,12 +14,14 @@ enum DevTimeMain {
         if let i = args.firstIndex(of: "--snapshot"), args.count > i + 1 {
             let store = Store()
             let period = args.dropFirst(i + 2).compactMap { Period(rawValue: $0) }.first ?? .week
+            if let lens = args.dropFirst(i + 2).compactMap({ Lens(rawValue: $0) }).first { store.lens = lens }
             Snapshot.render(store: store, to: args[i + 1], period: period, history: args.contains("history"))
             exit(0)
         }
         if args.contains("--test-ingest") { SelfTest.ingest(args); exit(0) }
         if args.contains("--test-ticks") { SelfTest.ticks(args); exit(0) }
         if args.contains("--test-live") { SelfTest.live(args); exit(0) }
+        if args.contains("--test-rollup") { SelfTest.rollup(); exit(0) }
 
         let app = NSApplication.shared
         let d = AppDelegate()

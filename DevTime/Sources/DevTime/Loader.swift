@@ -97,7 +97,8 @@ struct Loader {
         }
     }
 
-    private func chart(period: Period, full: DateInterval, now: Date) -> ([ChartPoint], Calendar.Component) {
+    /// Which buckets the bar chart covers: last 7 days for "day", the whole period otherwise.
+    func chartRange(period: Period, full: DateInterval, now: Date) -> (start: Date, end: Date, unit: Calendar.Component) {
         let cal = calendar
         let longAll = period == .all && full.duration > 100 * 86400
         let unit: Calendar.Component = (period == .year || longAll) ? .month : .day
@@ -111,6 +112,12 @@ struct Loader {
         } else if period == .all {
             end = cal.startOfDay(for: now).addingTimeInterval(86400)
         }
+        return (start, end, unit)
+    }
+
+    private func chart(period: Period, full: DateInterval, now: Date) -> ([ChartPoint], Calendar.Component) {
+        let cal = calendar
+        let (start, end, unit) = chartRange(period: period, full: full, now: now)
         let fmt = unit == .month ? "%Y-%m" : "%Y-%m-%d"
         let df = DateFormatter()
         df.dateFormat = unit == .month ? "yyyy-MM" : "yyyy-MM-dd"
@@ -136,5 +143,51 @@ struct Loader {
             d = next
         }
         return (points, unit)
+    }
+
+    // MARK: computer time (apps, sites, pages)
+
+    private static let dayFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    func usage(_ period: Period, lens: Lens, now: Date = Date()) -> UsageSummary {
+        let full = interval(for: period, now: now)
+        let from = Self.dayFormat.string(from: full.start)
+        let to = Self.dayFormat.string(from: min(full.end, now.addingTimeInterval(86400)))
+        let kind = lens.usageKind ?? "app"
+
+        let total = db.query("SELECT SUM(seconds) FROM usage WHERE kind = 'total' AND day >= ? AND day < ?",
+                             [.text(from), .text(to)]) { $0.double(0) }.first ?? 0
+        let rows = db.query("""
+            SELECT key, MAX(label), SUM(seconds) FROM usage WHERE kind = ? AND day >= ? AND day < ?
+            GROUP BY key HAVING SUM(seconds) >= 10 ORDER BY 3 DESC LIMIT 300
+            """, [.text(kind), .text(from), .text(to)]) { r -> UsageRow in
+            let key = r.text(0)
+            let detail = lens == .pages ? key.components(separatedBy: "|").first : nil
+            return UsageRow(id: key, label: r.text(1), seconds: r.double(2), detail: detail)
+        }
+
+        // daily (or monthly) totals for the chart
+        let (cs, ce, unit) = chartRange(period: period, full: full, now: now)
+        let monthly = unit == .month
+        var byBucket: [String: Double] = [:]
+        for (day, secs) in db.query("SELECT day, seconds FROM usage WHERE kind = 'total' AND day >= ? AND day < ?",
+                                    [.text(Self.dayFormat.string(from: cs)), .text(Self.dayFormat.string(from: ce))],
+                                    { ($0.text(0), $0.double(1)) }) {
+            byBucket[monthly ? String(day.prefix(7)) : day, default: 0] += secs
+        }
+        let df = DateFormatter()
+        df.dateFormat = monthly ? "yyyy-MM" : "yyyy-MM-dd"
+        var points: [ChartPoint] = []
+        var d = cs
+        while d < ce {
+            points.append(ChartPoint(date: d, mode: "Active", hours: (byBucket[df.string(from: d)] ?? 0) / 3600))
+            guard let next = calendar.date(byAdding: unit, value: 1, to: d) else { break }
+            d = next
+        }
+        return UsageSummary(lens: lens, period: period, interval: full, total: total, rows: rows, points: points, bucketUnit: unit)
     }
 }

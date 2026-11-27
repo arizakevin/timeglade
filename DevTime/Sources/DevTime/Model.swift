@@ -15,13 +15,43 @@ enum Period: String, CaseIterable, Identifiable {
     }
     var comparisonLabel: String {
         switch self {
-        case .day: "yesterday"
-        case .week: "last week"
-        case .month: "last month"
-        case .year: "last year"
+        case .day: "yesterday by now"
+        case .week: "last week so far"
+        case .month: "last month so far"
+        case .year: "last year so far"
         case .all: ""
         }
     }
+}
+
+/// What the lists show: your projects (the dev lens) or everything you did on the computer.
+enum Lens: String, CaseIterable, Identifiable {
+    case projects, apps, sites, pages
+    var id: String { rawValue }
+    var title: String {
+        switch self { case .projects: "Projects"; case .apps: "Apps"; case .sites: "Sites"; case .pages: "Pages" }
+    }
+    var usageKind: String? {
+        switch self { case .projects: nil; case .apps: "app"; case .sites: "site"; case .pages: "page" }
+    }
+}
+
+struct UsageRow: Identifiable {
+    let id: String
+    let label: String
+    let seconds: TimeInterval
+    var detail: String?
+}
+
+/// Computer time (any app, any site) for one period, from the daily usage rollup.
+struct UsageSummary {
+    var lens: Lens
+    var period: Period
+    var interval: DateInterval
+    var total: TimeInterval
+    var rows: [UsageRow]
+    var points: [ChartPoint]
+    var bucketUnit: Calendar.Component
 }
 
 struct ProjectTotal: Identifiable {
@@ -88,16 +118,18 @@ enum Fmt {
         return m < 60 ? "\(m)m" : "\(m / 60)h \(String(format: "%02d", m % 60))m"
     }
 
-    static func range(_ s: Summary) -> String {
+    static func range(_ s: Summary) -> String { range(period: s.period, interval: s.interval) }
+
+    static func range(period: Period, interval: DateInterval) -> String {
         let f = DateFormatter()
-        switch s.period {
-        case .day: f.dateFormat = "EEEE d MMM"; return f.string(from: s.interval.start)
+        switch period {
+        case .day: f.dateFormat = "EEEE d MMM"; return f.string(from: interval.start)
         case .week:
-            let end = s.interval.end.addingTimeInterval(-1)
+            let end = interval.end.addingTimeInterval(-1)
             f.dateFormat = "d MMM"
-            return "\(f.string(from: s.interval.start)) – \(f.string(from: end))"
-        case .month: f.dateFormat = "MMMM yyyy"; return f.string(from: s.interval.start)
-        case .year: f.dateFormat = "yyyy"; return f.string(from: s.interval.start)
+            return "\(f.string(from: interval.start)) – \(f.string(from: end))"
+        case .month: f.dateFormat = "MMMM yyyy"; return f.string(from: interval.start)
+        case .year: f.dateFormat = "yyyy"; return f.string(from: interval.start)
         case .all: return "All time"
         }
     }

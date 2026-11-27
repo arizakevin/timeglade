@@ -73,6 +73,7 @@ final class Database {
             CREATE TABLE IF NOT EXISTS claude_files (path TEXT PRIMARY KEY, offset INTEGER, span_session TEXT,
                 span_start REAL, span_end REAL, span_project TEXT)
             """,
+            "CREATE TABLE IF NOT EXISTS usage (day TEXT, kind TEXT, key TEXT, label TEXT, seconds INTEGER, PRIMARY KEY (day, kind, key))",
             "CREATE INDEX IF NOT EXISTS idx_spans_end ON spans (end)",
         ]
         for s in statements { exec(s) }

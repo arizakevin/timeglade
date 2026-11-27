@@ -100,7 +100,8 @@ final class Engine: @unchecked Sendable {
             }
             db.setMeta("synced_until", String(end))
         }
-        // Keep raw window titles for 30 days only.
+        Rollup.refresh(db: db, config: config)
+        // Keep raw window titles for 30 days only (the daily rollup above is kept).
         db.exec("DELETE FROM samples WHERE ts < ?", [.int(Int64(now) - 30 * 86400)])
         db.exec("DELETE FROM prompts WHERE ts < ?", [.double(now - 400 * 86400)])
 
