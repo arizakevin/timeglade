@@ -1,0 +1,56 @@
+# DevTime
+
+Hours per project, split into **active** (you at the keyboard, with a project's window in front) and
+**background** (Claude Code working on a project while you're away or in another app).
+
+DevTime is one native macOS menu-bar app. It has no dependencies: no ActivityWatch, no Wakapi, no Python.
+
+```
+front app + window title + idle time (every 5 s)  ─┐
+Claude Code logs  (~/.claude/projects/**/*.jsonl)  ─┴─► 30-second ticks ─► devtime.db ─► menu bar + Details window
+```
+
+Each 30 s slot gets exactly one label, so totals never double count:
+
+1. You're at the keyboard (input in the last 3 min) and the front window names a project (title or URL), or it's a
+   dev tool (Xcode, Simulator, Ghostty, Claude, Linear, ClickUp, browsers…) used in the last 15 min on one → **active**.
+   Terminals and editors follow your latest Claude prompt.
+2. Otherwise, a Claude Code session is working on a project → **background**.
+3. Otherwise nothing.
+
+"Claude worked" in the app is all agent time on a project, even when it overlaps your own.
+
+## Install / rebuild
+
+```bash
+DevTime/build.sh --install     # builds, makes the icon, signs, installs to /Applications and starts it
+```
+
+Turn on "Launch at login" from the app's ⋯ menu.
+**Allow window titles:** the first time, click "Allow…" in the popover and enable DevTime under
+System Settings → Privacy & Security → Accessibility. Without it time is matched by app only.
+The build signs with your Apple Development identity, so the permission survives rebuilds.
+
+## Where things live
+
+`~/Library/Application Support/DevTime/`
+- `devtime.db`: ticks, Claude spans, prompts and raw window samples (titles are deleted after 30 days).
+- `config.json`: project rules. Every folder under `~/Development/{Apps,Games,Tools,Websites}` and `~/Development`
+  is a project, Claude worktrees count toward their parent, and a window counts for a project when its title or URL
+  contains the project name or one of its `keywords`. Edit and restart (rules also reload every 10 min).
+
+`~/.claude/settings.json` has `cleanupPeriodDays: 3650` so Claude Code keeps its logs.
+
+## Developer checks
+
+```bash
+DEVTIME_DATA_DIR=/tmp/x DevTime --test-ingest --compare old.db   # parse all logs, compare with another db
+DevTime --test-live 40                                           # run the engine for 40 s and print what it recorded
+DevTime --snapshot out.png week                                  # render the popover to a PNG
+```
+
+## History
+
+The first version used ActivityWatch + a Python sync + Wakapi; all of that has been removed.
+`devtime.db` in this folder is the old Python-era copy of the history, kept only as a backup.
+The live database is in `~/Library/Application Support/DevTime/`.

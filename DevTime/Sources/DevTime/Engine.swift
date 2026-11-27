@@ -1,0 +1,109 @@
+import Foundation
+import AppKit
+
+/// The native tracker. Every 5 s it notes the front app, window and idle time; every minute it reads new
+/// Claude Code log entries and turns the last few minutes into 30-second ticks stored in devtime.db.
+final class Engine: @unchecked Sendable {
+    static let settle: Double = Double(ProcessInfo.processInfo.environment["DEVTIME_SETTLE"] ?? "") ?? 120   // wait for logs to catch up before finalizing a tick
+    static let sampleEvery: TimeInterval = 5
+    static let processEvery: TimeInterval = 60
+
+    private(set) var config: EngineConfig
+    private var resolver: ProjectResolver
+    private let queue = DispatchQueue(label: "devtime.engine", qos: .utility)
+    private var db: Database?
+    private var buffer: [Sample] = []
+    private let lock = NSLock()
+    private var _lastSampleAt: Date?
+    private var lastResolverRefresh = Date()
+    private var timers: [Timer] = []
+
+    /// Called on the main thread after each processing pass.
+    var onUpdate: (() -> Void)?
+
+    var lastSampleAt: Date? { lock.lock(); defer { lock.unlock() }; return _lastSampleAt }
+
+    init() {
+        config = EngineConfig.load()
+        resolver = ProjectResolver(config: config)
+    }
+
+    func start() {
+        queue.async {
+            let d = Database(path: AppPaths.database, readOnly: false)
+            d?.createSchema()
+            self.db = d
+            self.process()
+        }
+        timers = [
+            Timer.scheduledTimer(withTimeInterval: Self.sampleEvery, repeats: true) { [weak self] _ in self?.sampleNow() },
+            Timer.scheduledTimer(withTimeInterval: Self.processEvery, repeats: true) { [weak self] _ in self?.processNow() },
+        ]
+        sampleNow()
+    }
+
+    func sampleNow() {
+        guard let s = WindowSampler.current() else { return }
+        lock.lock()
+        buffer.append(s)
+        _lastSampleAt = Date()
+        lock.unlock()
+    }
+
+    func processNow() { queue.async { self.process() } }
+
+    /// Writes any buffered samples; call before quitting.
+    func shutdown() {
+        queue.sync { if let db { self.flush(db) } }
+    }
+
+    // MARK: - one pass (runs on the engine queue)
+
+    private func flush(_ db: Database) {
+        lock.lock()
+        let pending = buffer
+        buffer.removeAll()
+        lock.unlock()
+        guard !pending.isEmpty else { return }
+        db.transaction {
+            for s in pending {
+                db.exec("INSERT OR REPLACE INTO samples (ts, app, title, url, idle) VALUES (?, ?, ?, ?, ?)",
+                        [.int(Int64(s.ts)), .text(s.app), .text(s.title), .text(s.url), .double(s.idle)])
+            }
+        }
+    }
+
+    private func process() {
+        guard let db else { return }
+        flush(db)
+
+        if Date().timeIntervalSince(lastResolverRefresh) > 10 * 60 {     // pick up new project folders
+            config = EngineConfig.load()
+            resolver = ProjectResolver(config: config)
+            lastResolverRefresh = Date()
+        }
+        ClaudeIngest(db: db, resolver: resolver).run()
+
+        let now = Date().timeIntervalSince1970
+        let end = ((now - Self.settle) / 30).rounded(.down) * 30
+        let last = db.meta("synced_until").flatMap(Double.init) ?? (end - 3600)
+        let start = ((last - 15 * 60) / 30).rounded(.down) * 30
+        if end > start + 30 {
+            let rows = TickBuilder.build(db: db, resolver: resolver, start: start, end: end)
+            db.transaction {
+                for r in rows {
+                    db.exec("""
+                        INSERT INTO ticks (ts, project, mode, app, category) VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT(ts) DO NOTHING
+                        """, [.int(r.ts), .text(r.project), .text(r.mode), .text(r.app), .text(r.category)])
+                }
+            }
+            db.setMeta("synced_until", String(end))
+        }
+        // Keep raw window titles for 30 days only.
+        db.exec("DELETE FROM samples WHERE ts < ?", [.int(Int64(now) - 30 * 86400)])
+        db.exec("DELETE FROM prompts WHERE ts < ?", [.double(now - 400 * 86400)])
+
+        DispatchQueue.main.async { self.onUpdate?() }
+    }
+}

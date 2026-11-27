@@ -1,0 +1,114 @@
+import SwiftUI
+import AppKit
+import Combine
+
+/// Plain AppKit entry point: no SwiftUI scene, so macOS never opens a blank Settings window
+/// when the app is launched again while it is already running.
+@main
+enum DevTimeMain {
+    @MainActor static var delegate: AppDelegate?
+
+    @MainActor static func main() {
+        let args = CommandLine.arguments
+        // `DevTime --snapshot out.png [day|week|month|year|all] [history]` renders the UI to a PNG and exits.
+        if let i = args.firstIndex(of: "--snapshot"), args.count > i + 1 {
+            let store = Store()
+            let period = args.dropFirst(i + 2).compactMap { Period(rawValue: $0) }.first ?? .week
+            Snapshot.render(store: store, to: args[i + 1], period: period, history: args.contains("history"))
+            exit(0)
+        }
+        if args.contains("--test-ingest") { SelfTest.ingest(args); exit(0) }
+        if args.contains("--test-ticks") { SelfTest.ticks(args); exit(0) }
+        if args.contains("--test-live") { SelfTest.live(args); exit(0) }
+
+        let app = NSApplication.shared
+        let d = AppDelegate()
+        delegate = d
+        app.delegate = d
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var engine: Engine?
+    private var store: Store?
+    private var controller: StatusItemController?
+    private var historyWindow: NSWindow?
+    private var bag = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let engine = Engine()
+        let store = Store(engine: engine)
+        self.engine = engine
+        self.store = store
+        engine.start()
+
+        let controller = StatusItemController(
+            symbol: "timer", title: " " + store.todayText, size: NSSize(width: 380, height: 580),
+            content: PopoverView(store: store, onOpenHistory: { [weak self] in self?.openHistory() }),
+            makeMenu: { [weak self] in self?.buildMenu() ?? NSMenu() })
+        controller.onWillShow = { store.refresh() }
+        self.controller = controller
+        store.$todayTotal.receive(on: RunLoop.main).sink { [weak controller, weak store] _ in
+            controller?.setTitle(store?.todayText ?? "")
+        }.store(in: &bag)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { engine?.shutdown() }
+
+    /// Opening DevTime again (Spotlight, Finder, Dock) just shows the popover.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        controller?.showPopover()
+        return false
+    }
+
+    private func openHistory() {
+        guard let store else { return }
+        controller?.closePopover()
+        if historyWindow == nil {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(store: store)))
+            w.title = "DevTime"
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            w.setContentSize(NSSize(width: 760, height: 640))
+            w.isReleasedWhenClosed = false
+            w.center()
+            historyWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        historyWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Right-click menu on the menu-bar icon.
+    private func buildMenu() -> NSMenu {
+        let menu = NSMenu()
+        guard let store, let controller else { return menu }
+        menu.addItem(.header("Today: \(store.todayText)"))
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem("Open DevTime") { controller.showPopover() })
+        menu.addItem(ClosureMenuItem("Details Window…") { [weak self] in self?.openHistory() })
+
+        let periods = NSMenu()
+        for p in Period.allCases where p != .all {
+            periods.addItem(ClosureMenuItem(p.title, checked: store.period == p) {
+                store.period = p
+                controller.showPopover()
+            })
+        }
+        let periodItem = NSMenuItem(title: "Show Period", action: nil, keyEquivalent: "")
+        periodItem.submenu = periods
+        menu.addItem(periodItem)
+
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem(store.processing ? "Updating…" : "Update Now", enabled: !store.processing) { store.processNow() })
+        if !store.health.accessibility {
+            menu.addItem(ClosureMenuItem("Allow Window Titles…") { store.grantAccessibility() })
+        }
+        menu.addItem(ClosureMenuItem("Launch at Login", checked: store.launchAtLogin) { store.setLaunchAtLogin(!store.launchAtLogin) })
+        menu.addItem(ClosureMenuItem("Show Data Folder") { NSWorkspace.shared.activateFileViewerSelecting([AppPaths.dataDir]) })
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem("Quit DevTime", key: "q") { NSApp.terminate(nil) })
+        return menu
+    }
+}

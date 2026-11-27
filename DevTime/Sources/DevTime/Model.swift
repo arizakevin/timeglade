@@ -1,0 +1,112 @@
+import Foundation
+import SwiftUI
+
+enum Period: String, CaseIterable, Identifiable {
+    case day, week, month, year, all
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .day: "Day"
+        case .week: "Week"
+        case .month: "Month"
+        case .year: "Year"
+        case .all: "All"
+        }
+    }
+    var comparisonLabel: String {
+        switch self {
+        case .day: "yesterday"
+        case .week: "last week"
+        case .month: "last month"
+        case .year: "last year"
+        case .all: ""
+        }
+    }
+}
+
+struct ProjectTotal: Identifiable {
+    let id: String
+    var active: TimeInterval = 0
+    var background: TimeInterval = 0
+    /// Every minute Claude Code worked on the project, even while you were elsewhere.
+    var agent: TimeInterval = 0
+    var total: TimeInterval { active + background }
+}
+
+struct ChartPoint: Identifiable {
+    let id = UUID()
+    let date: Date
+    let mode: String          // "Active" | "Background"
+    let hours: Double
+}
+
+struct Summary {
+    var period: Period
+    var interval: DateInterval
+    var projects: [ProjectTotal]
+    var active: TimeInterval
+    var background: TimeInterval
+    var agent: TimeInterval
+    var previousTotal: TimeInterval?
+    var points: [ChartPoint]
+    var bucketUnit: Calendar.Component
+    var total: TimeInterval { active + background }
+}
+
+enum Theme {
+    static let active = Color(red: 0.20, green: 0.80, blue: 0.58)
+    static let background = Color(red: 0.55, green: 0.48, blue: 0.98)
+    static let modeScale: KeyValuePairs<String, Color> = ["Active": active, "Background": background]
+
+    private static let palette: [Color] = [
+        Color(red: 0.36, green: 0.62, blue: 0.98), Color(red: 0.98, green: 0.60, blue: 0.30),
+        Color(red: 0.92, green: 0.38, blue: 0.62), Color(red: 0.30, green: 0.78, blue: 0.80),
+        Color(red: 0.86, green: 0.76, blue: 0.28), Color(red: 0.62, green: 0.50, blue: 0.95),
+        Color(red: 0.45, green: 0.80, blue: 0.40), Color(red: 0.95, green: 0.45, blue: 0.40),
+    ]
+
+    static func color(for project: String) -> Color {
+        if project == "other" { return .gray }
+        var h: UInt32 = 5381
+        for u in project.unicodeScalars { h = h &* 33 &+ u.value }
+        return palette[Int(h % UInt32(palette.count))]
+    }
+}
+
+enum Fmt {
+    static func duration(_ seconds: TimeInterval, empty: String = "–") -> String {
+        let m = Int((seconds / 60).rounded())
+        if m <= 0 { return empty }
+        let h = m / 60, r = m % 60
+        if h == 0 { return "\(r)m" }
+        return "\(h)h \(String(format: "%02d", r))m"
+    }
+
+    static func menuBar(_ seconds: TimeInterval) -> String {
+        let m = Int((seconds / 60).rounded())
+        if m <= 0 { return "0m" }
+        return m < 60 ? "\(m)m" : "\(m / 60)h \(String(format: "%02d", m % 60))m"
+    }
+
+    static func range(_ s: Summary) -> String {
+        let f = DateFormatter()
+        switch s.period {
+        case .day: f.dateFormat = "EEEE d MMM"; return f.string(from: s.interval.start)
+        case .week:
+            let end = s.interval.end.addingTimeInterval(-1)
+            f.dateFormat = "d MMM"
+            return "\(f.string(from: s.interval.start)) – \(f.string(from: end))"
+        case .month: f.dateFormat = "MMMM yyyy"; return f.string(from: s.interval.start)
+        case .year: f.dateFormat = "yyyy"; return f.string(from: s.interval.start)
+        case .all: return "All time"
+        }
+    }
+
+    static func ago(_ date: Date) -> String {
+        let s = Int(Date().timeIntervalSince(date))
+        if s < 60 { return "just now" }
+        if s < 3600 { return "\(s / 60)m ago" }
+        if s < 86400 { return "\(s / 3600)h ago" }
+        return "\(s / 86400)d ago"
+    }
+}
