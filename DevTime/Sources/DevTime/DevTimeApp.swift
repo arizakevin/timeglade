@@ -70,6 +70,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             makeMenu: { [weak self] in self?.buildMenu() ?? NSMenu() })
         controller.onWillShow = { store.refresh() }
         self.controller = controller
+        // Developer check: DEVTIME_DEBUG_OPEN=<tab> opens the window on that tab at launch (used to measure CPU per tab).
+        if let name = ProcessInfo.processInfo.environment["DEVTIME_DEBUG_OPEN"], let lens = Lens(rawValue: name) {
+            store.lens = lens
+            DispatchQueue.main.async { [weak self] in self?.openWindow() }
+        }
         store.$todayTotal.receive(on: RunLoop.main).sink { [weak controller, weak store] _ in
             controller?.setTitle(store?.todayText ?? "")
         }.store(in: &bag)

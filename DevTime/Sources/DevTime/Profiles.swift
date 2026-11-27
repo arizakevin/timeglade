@@ -16,6 +16,20 @@ struct ProfileTimeline {
     }
 
     var current: String { entries.last?.name ?? "" }
+
+    /// The stretches inside [from, to) during which one profile was active.
+    func segments(from: Double, to: Double) -> [(start: Double, end: Double, profile: String)] {
+        var out: [(Double, Double, String)] = []
+        var cursor = from
+        var name = at(from)
+        for e in entries where Double(e.ts) > from && Double(e.ts) < to {
+            out.append((cursor, Double(e.ts), name))
+            cursor = Double(e.ts)
+            name = e.name
+        }
+        out.append((cursor, to, name))
+        return out
+    }
 }
 
 extension Database {

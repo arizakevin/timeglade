@@ -18,6 +18,8 @@ struct EngineConfig: Codable {
     var profiles: [String] = []
     /// Tabs you switched off (Lens raw values). Their data sources stop running; collected data is kept.
     var hiddenLenses: [String] = []
+    /// Extra folders to read Claude Code session logs from (the default and claude-profile folders are found automatically).
+    var claudeLogDirs: [String] = []
 
     var features: Features { Features(hidden: Set(hiddenLenses)) }
 
@@ -36,6 +38,7 @@ struct EngineConfig: Codable {
         projects = try c.decodeIfPresent([ProjectRule].self, forKey: .projects) ?? []
         profiles = try c.decodeIfPresent([String].self, forKey: .profiles) ?? []
         hiddenLenses = try c.decodeIfPresent([String].self, forKey: .hiddenLenses) ?? []
+        claudeLogDirs = try c.decodeIfPresent([String].self, forKey: .claudeLogDirs) ?? []
     }
 
     func save() {

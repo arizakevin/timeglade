@@ -120,6 +120,23 @@ final class Engine: @unchecked Sendable {
         // Project time needs the Claude Code logs and the tick builder; skip both while the Projects tab is hidden.
         if feat.projects { ClaudeIngest(db: db, resolver: resolver).run() }
 
+        // A new Claude log folder appeared (for example a new claude-profile): fill the last 21 days with the agent time
+        // found there. Slots that already have a label are left alone, so nothing is counted twice.
+        let rootsSignature = AppPaths.claudeLogRoots(extra: config.claudeLogDirs).map(\.path).joined(separator: "|")
+        if feat.projects, db.meta("log_roots") != rootsSignature {
+            let nowTs = Date().timeIntervalSince1970
+            let from = (((nowTs - 21 * 86400) / 30).rounded(.down)) * 30
+            let to = ((nowTs - Self.settle) / 30).rounded(.down) * 30
+            let rows = TickBuilder.build(db: db, resolver: resolver, start: from, end: to)
+            db.transaction {
+                for r in rows {
+                    db.exec("INSERT INTO ticks (ts, project, mode, app, category, profile) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(ts) DO NOTHING",
+                            [.int(r.ts), .text(r.project), .text(r.mode), .text(r.app), .text(r.category), .text(r.profile)])
+                }
+            }
+            db.setMeta("log_roots", rootsSignature)
+        }
+
         let now = Date().timeIntervalSince1970
         let end = ((now - Self.settle) / 30).rounded(.down) * 30
         let last = db.meta("synced_until").flatMap(Double.init) ?? (end - 3600)

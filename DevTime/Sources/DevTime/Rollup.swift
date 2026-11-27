@@ -20,8 +20,15 @@ enum Rollup {
                 if let d = f.date(from: s) { days.append(d) }
             }
         } else {
+            // Today changes all day; yesterday only needs one more pass after midnight.
             let today = cal.startOfDay(for: Date())
-            days = [today, cal.date(byAdding: .day, value: -1, to: today)!]
+            let f = DateFormatter()
+            f.dateFormat = "yyyy-MM-dd"
+            days = [today]
+            if db.meta("rollup_closed_day") != f.string(from: today) {
+                days.append(cal.date(byAdding: .day, value: -1, to: today)!)
+                db.setMeta("rollup_closed_day", f.string(from: today))
+            }
         }
         for d in days { compute(db: db, config: config, dayStart: d) }
     }
@@ -47,40 +54,45 @@ enum Rollup {
         let feat = config.features
 
         var byProfile: [String: Totals] = [:]
-        let rows = db.query("SELECT ts, app, title, url, idle, call FROM samples WHERE ts >= ? AND ts < ?",
-                            [.int(Int64(dayStart.timeIntervalSince1970)), .int(Int64(dayEnd.timeIntervalSince1970))],
-                            { (Double($0.int(0)), $0.text(1), $0.text(2), $0.text(3), $0.double(4), $0.text(5)) })
-        for (ts, app, title, url, idle, call) in rows where !hidden.contains(app) && !config.ignoreApps.contains(app) {
-            let profile = timeline.at(ts)
-            var t = byProfile[profile] ?? Totals()
-            let atKeyboard = idle < config.afkSeconds
-            let cls = MeetingRules.classify(app: app, title: title, url: url)
+        let dayFrom = dayStart.timeIntervalSince1970, dayTo = dayEnd.timeIntervalSince1970
+        // One grouped query per stretch of a single profile (usually the whole day), so only a few hundred
+        // distinct (app, title, address) rows are loaded instead of every 5-second sample.
+        for seg in timeline.segments(from: dayFrom, to: dayTo) {
+            let rows = db.query("""
+                SELECT app, title, url, call, idle < ?1, COUNT(*) FROM samples WHERE ts >= ?2 AND ts < ?3
+                GROUP BY app, title, url, call, idle < ?1
+                """, [.double(config.afkSeconds), .int(Int64(seg.start)), .int(Int64(seg.end))],
+                { ($0.text(0), $0.text(1), $0.text(2), $0.text(3), $0.int(4) != 0, Int($0.int(5)) * per) })
+            var t = byProfile[seg.profile] ?? Totals()
+            for (app, title, url, call, atKeyboard, secs) in rows where !hidden.contains(app) && !config.ignoreApps.contains(app) {
+                let cls = MeetingRules.classify(app: app, title: title, url: url)
 
-            // Meetings: a detected call counts even when you aren't typing; a meeting window counts only while you are active.
-            if !feat.meetings {}
-            else if !call.isEmpty { t.meet[call, default: 0] += per }
-            else if atKeyboard, let c = cls {
-                switch c.category {
-                case .meeting: t.meet[c.service, default: 0] += per
-                case .calendar: t.cal[c.service, default: 0] += per
-                case .messaging: t.msg[c.service, default: 0] += per
+                // Meetings: a detected call counts even when you aren't typing; a meeting window counts only while you are active.
+                if !feat.meetings {}
+                else if !call.isEmpty { t.meet[call, default: 0] += secs }
+                else if atKeyboard, let c = cls {
+                    switch c.category {
+                    case .meeting: t.meet[c.service, default: 0] += secs
+                    case .calendar: t.cal[c.service, default: 0] += secs
+                    case .messaging: t.msg[c.service, default: 0] += secs
+                    }
                 }
-            }
-            if feat.meetings, call.isEmpty == false, atKeyboard, let c = cls, c.category == .calendar { t.cal[c.service, default: 0] += per }
+                if feat.meetings, !call.isEmpty, atKeyboard, let c = cls, c.category == .calendar { t.cal[c.service, default: 0] += secs }
 
-            if atKeyboard {
-                t.total += per
-                if feat.apps { t.apps[app, default: 0] += per }
-                if browsers.contains(app), feat.sites || feat.pages {
-                    let host = siteHost(url: url, title: title)
-                    if feat.sites { t.sites[host, default: 0] += per }
-                    if feat.pages, !title.isEmpty {
-                        let clean = cleanTitle(title)
-                        t.pages["\(host)|\(clean)", default: (clean, 0)].n += per
+                if atKeyboard {
+                    t.total += secs
+                    if feat.apps { t.apps[app, default: 0] += secs }
+                    if browsers.contains(app), feat.sites || feat.pages {
+                        let host = siteHost(url: url, title: title)
+                        if feat.sites { t.sites[host, default: 0] += secs }
+                        if feat.pages, !title.isEmpty {
+                            let clean = cleanTitle(title)
+                            t.pages["\(host)|\(clean)", default: (clean, 0)].n += secs
+                        }
                     }
                 }
             }
-            byProfile[profile] = t
+            byProfile[seg.profile] = t
         }
 
         db.transaction {

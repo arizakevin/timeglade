@@ -20,9 +20,6 @@ final class ClaudeIngest {
     /// Returns how many log files had new data.
     @discardableResult
     func run() -> Int {
-        let fm = FileManager.default
-        guard let en = fm.enumerator(at: AppPaths.claudeLogs, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey],
-                                     options: [.skipsHiddenFiles]) else { return 0 }
         var stored: [String: (offset: Int, span: Span?)] = [:]
         for row in db.query("SELECT path, offset, span_session, span_start, span_end, span_project FROM claude_files", [], { s -> (String, Int, Span?) in
             let span: Span? = s.text(2).isEmpty ? nil : Span(session: s.text(2), project: s.text(5), start: s.double(3), end: s.double(4))
@@ -30,12 +27,16 @@ final class ClaudeIngest {
         }) { stored[row.0] = (row.1, row.2) }
 
         var changed = 0
-        for case let url as URL in en where url.pathExtension == "jsonl" {
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            var state = stored[url.path] ?? (0, nil)
-            if size < state.offset { state = (0, nil) }          // file was rewritten
-            if size == state.offset { continue }
-            if process(file: url, from: state.offset, span: state.span) { changed += 1 }
+        for root in AppPaths.claudeLogRoots(extra: resolver.config.claudeLogDirs) {
+            guard let en = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey],
+                                                          options: [.skipsHiddenFiles]) else { continue }
+            for case let url as URL in en where url.pathExtension == "jsonl" {
+                let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                var state = stored[url.path] ?? (0, nil)
+                if size < state.offset { state = (0, nil) }          // file was rewritten
+                if size == state.offset { continue }
+                if process(file: url, from: state.offset, span: state.span) { changed += 1 }
+            }
         }
         return changed
     }

@@ -47,7 +47,25 @@ enum WindowSampler {
 
     /// Reads the address bar of a browser window (Firefox-based browsers such as Zen don't expose the page address
     /// any other way). Looks through the window's toolbar for a text field that is the address bar.
+    /// The address-bar element found last time, per window, so most samples are one attribute read instead of a tree search.
+    private static var cachedBar: (window: AXUIElement, field: AXUIElement)?
+
+    private static func normalized(_ v: String) -> String? {
+        let t = v.trimmingCharacters(in: .whitespaces)
+        if t.isEmpty { return nil }
+        if t.contains("://") || t.hasPrefix("about:") { return t }
+        return t.contains(" ") ? t : "https://" + t
+    }
+
     static func addressBarURL(in window: AXUIElement) -> String? {
+        if let c = cachedBar, CFEqual(c.window, window) {
+            if let v = attribute(c.field, kAXValueAttribute) as? String, let u = normalized(v) { return u }
+            cachedBar = nil
+        }
+        return searchAddressBar(in: window)
+    }
+
+    private static func searchAddressBar(in window: AXUIElement) -> String? {
         let deadline = Date().addingTimeInterval(0.25)
         var queue: [(AXUIElement, Int)] = [(window, 0)]
         var visited = 0
@@ -60,10 +78,9 @@ enum WindowSampler {
                 let desc = ((attribute(el, kAXDescriptionAttribute) as? String) ?? "").lowercased()
                 let label = ((attribute(el, kAXTitleAttribute) as? String) ?? "").lowercased()
                 if ident.contains("urlbar") || desc.contains("address") || label.contains("address") || desc.contains("search or enter") {
-                    if let v = attribute(el, kAXValueAttribute) as? String, !v.isEmpty {
-                        let t = v.trimmingCharacters(in: .whitespaces)
-                        if t.contains("://") || t.hasPrefix("about:") { return t }
-                        return t.contains(" ") ? t : "https://" + t
+                    if let v = attribute(el, kAXValueAttribute) as? String, let u = normalized(v) {
+                        cachedBar = (window, el)
+                        return u
                     }
                 }
             }
