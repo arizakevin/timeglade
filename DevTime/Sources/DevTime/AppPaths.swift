@@ -13,7 +13,7 @@ enum AppPaths {
     }
 
     /// Every place Claude Code keeps session logs: the default ~/.claude/projects, one folder per claude-profile
-    /// (work, personal, ...: ~/.local/share/claude-profiles/<name>/projects) and any extra folders from the config.
+    /// and any extra folders from the config (claudeLogDirs). The app knows nothing about other Claude tooling.
     static func claudeLogRoots(extra: [String] = []) -> [URL] {
         let fm = FileManager.default
         var roots = [claudeLogs]
