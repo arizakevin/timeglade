@@ -16,21 +16,23 @@ struct TabSettingsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Tabs").font(.system(size: 12, weight: .semibold))
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Tabs").font(.system(size: 13, weight: .semibold))
             ForEach(Lens.allCases) { lens in
-                Toggle(isOn: Binding(get: { store.isVisible(lens) }, set: { store.setVisible(lens, $0) })) {
-                    VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(lens.title).font(.system(size: 12))
-                        Text(stops(lens)).font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text(stops(lens)).font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
+                    Spacer(minLength: 8)
+                    Toggle("", isOn: Binding(get: { store.isVisible(lens) }, set: { store.setVisible(lens, $0) }))
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small)
                 }
-                .toggleStyle(.switch).controlSize(.small)
             }
+            Divider()
             Text("Hidden tabs keep the data already collected; nothing is deleted. Window sampling stops only when every tab that uses it is hidden, and at least one tab always stays visible.")
                 .font(.system(size: 10)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.05)))
     }
 }

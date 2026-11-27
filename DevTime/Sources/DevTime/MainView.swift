@@ -35,8 +35,6 @@ struct MainView: View {
             .labelsHidden()
             .controlSize(windowed ? .regular : .small)
 
-            if windowed && showSettings { TabSettingsView(store: store) }
-
             if store.databaseMissing {
                 missing
             } else if store.lens == .meetings, let m = store.meetings {
@@ -146,6 +144,10 @@ struct MainView: View {
                 HStack(spacing: 8) {
                     if windowed {
                         Button { showSettings.toggle() } label: { Label("Tabs", systemImage: showSettings ? "gearshape.fill" : "gearshape") }
+                            // A popover over the button instead of a panel in the layout: it can never push the buttons off screen.
+                            .popover(isPresented: $showSettings, arrowEdge: .bottom) {
+                                TabSettingsView(store: store).frame(width: 400).padding(4)
+                            }
                     } else {
                         Button(action: onPopOut) { Label("Window", systemImage: "macwindow") }
                     }
