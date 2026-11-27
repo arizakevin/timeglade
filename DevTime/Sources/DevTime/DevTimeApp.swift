@@ -66,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let controller = StatusItemController(
             symbol: "timer", title: " " + store.todayText, size: NSSize(width: 380, height: 580),
-            content: PopoverView(store: store, onOpenHistory: { [weak self] in self?.openHistory() }),
+            content: MainView(store: store, onPopOut: { [weak self] in self?.openWindow() }),
             makeMenu: { [weak self] in self?.buildMenu() ?? NSMenu() })
         controller.onWillShow = { store.refresh() }
         self.controller = controller
@@ -83,14 +83,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    private func openHistory() {
+    /// The same view as the popover, in a resizable window.
+    private func openWindow() {
         guard let store else { return }
         controller?.closePopover()
         if historyWindow == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: HistoryView(store: store)))
+            let w = NSWindow(contentViewController: NSHostingController(rootView: MainView(store: store, windowed: true)))
             w.title = "DevTime"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            w.setContentSize(NSSize(width: 760, height: 640))
+            w.setContentSize(NSSize(width: 760, height: 760))
             w.isReleasedWhenClosed = false
             w.center()
             historyWindow = w
@@ -106,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.header("Today: \(store.todayText)"))
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem("Open DevTime") { controller.showPopover() })
-        menu.addItem(ClosureMenuItem("Details Window…") { [weak self] in self?.openHistory() })
+        menu.addItem(ClosureMenuItem("Open in Window") { [weak self] in self?.openWindow() })
 
         let periods = NSMenu()
         for p in Period.allCases where p != .all {

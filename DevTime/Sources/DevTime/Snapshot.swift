@@ -6,9 +6,8 @@ enum Snapshot {
     static func render(store: Store, to path: String, period: Period, history: Bool) {
         store.period = period
         let view: AnyView = history
-            ? AnyView(HistoryView(store: store).frame(width: 820, height: 680)
-                .background(Color(nsColor: .windowBackgroundColor)))
-            : AnyView(PopoverView(store: store))
+            ? AnyView(MainView(store: store, windowed: true).frame(width: 820, height: 760))
+            : AnyView(MainView(store: store))
         let renderer = ImageRenderer(content: view.environment(\.colorScheme, .dark))
         renderer.scale = 2
         guard let image = renderer.nsImage,

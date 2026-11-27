@@ -96,6 +96,8 @@ struct SplitBar: View {
 struct ProjectRow: View {
     let project: ProjectTotal
     let scale: TimeInterval
+    /// Window only: spell out active / background / Claude time under the name.
+    var detailed = false
 
     var body: some View {
         VStack(spacing: 4) {
@@ -106,6 +108,15 @@ struct ProjectRow: View {
                 Text(Fmt.duration(project.total)).font(.system(size: 13)).monospacedDigit()
             }
             SplitBar(active: project.active, background: project.background, scale: scale)
+            if detailed {
+                HStack(spacing: 12) {
+                    Text("Active \(Fmt.duration(project.active, empty: "0m"))").foregroundStyle(Theme.active)
+                    Text("Background \(Fmt.duration(project.background, empty: "0m"))").foregroundStyle(Theme.background)
+                    if project.agent > 0 { Text("Claude worked \(Fmt.duration(project.agent))").foregroundStyle(.secondary) }
+                    Spacer()
+                }
+                .font(.system(size: 10))
+            }
         }
         .help("Active \(Fmt.duration(project.active)) · Background \(Fmt.duration(project.background)) · Claude worked \(Fmt.duration(project.agent))")
     }

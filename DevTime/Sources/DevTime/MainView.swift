@@ -1,46 +1,68 @@
 import SwiftUI
 
-struct PopoverView: View {
+/// The one DevTime view. In the menu-bar popover it is a fixed 380x580 box; "pop out" shows the same view in a
+/// resizable window, with room for the extras (all-time period, Pages, longer GitHub lists, tab settings).
+struct MainView: View {
     @ObservedObject var store: Store
-    var onOpenHistory: () -> Void = {}
+    var windowed = false
+    var onPopOut: () -> Void = {}
     var interactive = true
+    @State private var showSettings = false
+
+    private var chartHeight: CGFloat { windowed ? 170 : 96 }
+    private var big: CGFloat { windowed ? 44 : 34 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ProfileBar(store: store)
+            HStack {
+                ProfileBar(store: store)
+                if interactive && !windowed {
+                    Button(action: onPopOut) { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                        .buttonStyle(.plain).help("Open in a window")
+                }
+            }
 
             Picker("", selection: $store.period) {
-                ForEach(Period.allCases.filter { $0 != .all }) { Text($0.title).tag($0) }
+                ForEach(Period.allCases.filter { windowed || $0 != .all }) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
 
             Picker("", selection: $store.lens) {
-                ForEach(store.visibleLenses.filter { $0 != .pages }) { Text($0.title).tag($0) }
+                ForEach(store.visibleLenses.filter { windowed || $0 != .pages }) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .controlSize(.small)
+            .controlSize(windowed ? .regular : .small)
+
+            if windowed && showSettings { TabSettingsView(store: store) }
 
             if store.databaseMissing {
                 missing
             } else if store.lens == .meetings, let m = store.meetings {
-                ScrollView { MeetingsView(summary: m).frame(maxWidth: .infinity, alignment: .leading) }
+                ScrollView { MeetingsView(summary: m, big: big, chartHeight: chartHeight).frame(maxWidth: .infinity, alignment: .leading) }
                     .scrollIndicators(.never)
                     .frame(maxHeight: .infinity, alignment: .top)
             } else if store.lens == .github {
-                ScrollView { GitHubView(store: store, compact: true).frame(maxWidth: .infinity, alignment: .leading) }
+                ScrollView { GitHubView(store: store, compact: !windowed).frame(maxWidth: .infinity, alignment: .leading) }
                     .scrollIndicators(.never)
                     .frame(maxHeight: .infinity, alignment: .top)
             } else if store.lens != .projects, let u = store.usage {
-                UsageHeader(usage: u)
-                TimeChart(usage: u)
-                ScrollView { UsageList(usage: u).frame(maxWidth: .infinity, alignment: .leading) }
+                UsageHeader(usage: u, big: big)
+                TimeChart(usage: u, height: chartHeight)
+                if windowed && u.lens == .pages {
+                    Toggle("Group pages by site", isOn: $store.groupPages).toggleStyle(.switch).controlSize(.small)
+                }
+                ScrollView { UsageList(usage: u, groupPages: store.groupPages).frame(maxWidth: .infinity, alignment: .leading) }
                     .scrollIndicators(.never)
                     .frame(maxHeight: .infinity, alignment: .top)
+                if windowed {
+                    Text("Time counts only while you were at the keyboard (input within the last 3 minutes). Sites and pages come from the browser address bar and window titles. Private or incognito windows are never recorded, only that a browser was open.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             } else if let s = store.summary {
-                TotalsHeader(summary: s)
-                TimeChart(summary: s)
+                TotalsHeader(summary: s, big: big)
+                TimeChart(summary: s, height: chartHeight)
                 projects(s)
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 200)
@@ -49,9 +71,12 @@ struct PopoverView: View {
             Divider()
             footer
         }
-        .padding(16)
-        .frame(width: 380, height: 580, alignment: .top)
+        .padding(windowed ? 24 : 16)
+        .frame(width: windowed ? nil : 380, height: windowed ? nil : 580, alignment: .top)
+        .frame(minWidth: windowed ? 560 : nil, maxWidth: windowed ? .infinity : nil,
+               minHeight: windowed ? 620 : nil, maxHeight: windowed ? .infinity : nil, alignment: .top)
         .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear { if windowed { store.refresh() } }
     }
 
     private var missing: some View {
@@ -83,7 +108,7 @@ struct PopoverView: View {
                     if rows.isEmpty {
                         Text("Nothing tracked in this period yet").font(.system(size: 12)).foregroundStyle(.secondary)
                     }
-                    ForEach(rows) { ProjectRow(project: $0, scale: scale) }
+                    ForEach(rows) { ProjectRow(project: $0, scale: scale, detailed: windowed) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -119,7 +144,11 @@ struct PopoverView: View {
             }
             if interactive {
                 HStack(spacing: 8) {
-                    Button(action: onOpenHistory) { Label("Details", systemImage: "chart.bar.doc.horizontal") }
+                    if windowed {
+                        Button { showSettings.toggle() } label: { Label("Tabs", systemImage: showSettings ? "gearshape.fill" : "gearshape") }
+                    } else {
+                        Button(action: onPopOut) { Label("Window", systemImage: "macwindow") }
+                    }
                     Spacer()
                     Menu {
                         Button(store.processing ? "Updating…" : "Update now") { store.processNow() }.disabled(store.processing)
