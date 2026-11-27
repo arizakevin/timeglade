@@ -73,7 +73,7 @@ struct MainView: View {
         .frame(width: windowed ? nil : 380, height: windowed ? nil : 580, alignment: .top)
         .frame(minWidth: windowed ? 560 : nil, maxWidth: windowed ? .infinity : nil,
                minHeight: windowed ? 620 : nil, maxHeight: windowed ? .infinity : nil, alignment: .top)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(windowed ? Color(nsColor: .windowBackgroundColor) : Color.clear)   // the menu-bar panel is translucent
         .onAppear { if windowed { store.refresh() } }
     }
 

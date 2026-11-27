@@ -1,17 +1,30 @@
 import AppKit
 import SwiftUI
 
-/// A menu-bar item that opens a popover on left-click and a regular menu on right-click (or ctrl-click).
+/// The borderless, translucent panel that menu-bar apps such as Control Center use: rounded corners, system blur, no arrow.
+private final class MenuPanel: NSPanel {
+    var onResignKey: (() -> Void)?
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func resignKey() { super.resignKey(); onResignKey?() }
+    override func cancelOperation(_ sender: Any?) { close() }
+}
+
+/// A menu-bar item that opens a panel on left-click and a regular menu on right-click (or ctrl-click).
 @MainActor
-final class StatusItemController: NSObject, NSPopoverDelegate {
+final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let popover = NSPopover()
+    private let panel: MenuPanel
+    private var size: NSSize
+    private var closedAt = Date.distantPast
     private let makeMenu: () -> NSMenu
     var onWillShow: (() -> Void)?
     var onDidClose: (() -> Void)?
 
     init<Content: View>(symbol: String, title: String, size: NSSize, content: Content, makeMenu: @escaping () -> NSMenu) {
         self.makeMenu = makeMenu
+        self.size = size
+        panel = MenuPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: true)
         super.init()
         if let button = statusItem.button {
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
@@ -22,44 +35,72 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             button.action = #selector(clicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
-        popover.behavior = .transient
-        popover.delegate = self
-        popover.contentSize = size
-        popover.contentViewController = NSHostingController(rootView: content)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .popUpMenu
+        panel.isReleasedWhenClosed = false
+        panel.collectionBehavior = [.transient, .moveToActiveSpace, .fullScreenAuxiliary]
+        panel.onResignKey = { [weak self] in self?.closePopover() }
+
+        let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
+        blur.material = .popover
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        blur.wantsLayer = true
+        blur.layer?.cornerRadius = 12
+        blur.layer?.cornerCurve = .continuous
+        blur.layer?.masksToBounds = true
+        blur.layer?.borderWidth = 0.5
+        blur.layer?.borderColor = NSColor.separatorColor.cgColor
+        let hosting = NSHostingView(rootView: content)
+        hosting.sizingOptions = []                 // the panel's size decides, not the SwiftUI ideal size
+        hosting.frame = blur.bounds
+        hosting.autoresizingMask = [.width, .height]
+        blur.addSubview(hosting)
+        panel.contentView = blur
     }
 
     func setTitle(_ text: String) { statusItem.button?.title = text.isEmpty ? "" : " " + text }
-    var isShown: Bool { popover.isShown }
+    var isShown: Bool { panel.isVisible }
 
     @objc private func clicked(_ sender: NSStatusBarButton) {
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             showMenu()
-        } else if popover.isShown {
-            popover.performClose(nil)
-        } else {
+        } else if panel.isVisible {
+            closePopover()
+        } else if Date().timeIntervalSince(closedAt) > 0.25 {     // the click that just dismissed the panel must not reopen it
             showPopover()
         }
     }
 
     func showPopover() {
-        guard let button = statusItem.button, !popover.isShown else { return }
+        guard let button = statusItem.button, let buttonWindow = button.window, !panel.isVisible else { return }
         onWillShow?()
+        let anchor = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        let visible = (buttonWindow.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        var x = anchor.midX - size.width / 2
+        x = min(max(x, visible.minX + 8), visible.maxX - size.width - 8)
+        let y = anchor.minY - size.height - 6
+        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         NSApp.activate(ignoringOtherApps: true)
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        panel.makeKeyAndOrderFront(nil)
     }
 
-    func closePopover() { if popover.isShown { popover.performClose(nil) } }
+    func closePopover() {
+        guard panel.isVisible else { return }
+        panel.orderOut(nil)
+        closedAt = Date()
+        onDidClose?()
+    }
 
     private func showMenu() {
         closePopover()
         statusItem.menu = makeMenu()
         statusItem.button?.performClick(nil)     // shows the menu attached to the item
-        statusItem.menu = nil                    // so the next left-click opens the popover again
+        statusItem.menu = nil                    // so the next left-click opens the panel again
     }
-
-    func popoverDidClose(_ notification: Notification) { onDidClose?() }
 }
 
 /// Menu item that runs a closure.

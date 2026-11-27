@@ -8,7 +8,7 @@ enum Snapshot {
         store.refreshNow()
         let view: AnyView = history
             ? AnyView(MainView(store: store, windowed: true).frame(width: 820, height: 760))
-            : AnyView(MainView(store: store))
+            : AnyView(MainView(store: store).background(Color(nsColor: .windowBackgroundColor)))
         let renderer = ImageRenderer(content: view.environment(\.colorScheme, .dark))
         renderer.scale = 2
         guard let image = renderer.nsImage,
