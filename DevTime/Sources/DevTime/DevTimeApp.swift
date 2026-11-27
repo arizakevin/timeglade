@@ -93,10 +93,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let store else { return }
         controller?.closePopover()
         if historyWindow == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: MainView(store: store, windowed: true)))
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 760),
+                             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            w.contentView = glassBacked(MainView(store: store, windowed: true), size: NSSize(width: 760, height: 760), radius: 0)
+            w.titlebarAppearsTransparent = true
+            w.isOpaque = false
+            w.backgroundColor = .clear
             w.title = "DevTime"
-            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            w.setContentSize(NSSize(width: 760, height: 760))
             w.isReleasedWhenClosed = false
             w.center()
             historyWindow = w

@@ -22,6 +22,38 @@ private final class TintView: NSView {
     }
 }
 
+/// SwiftUI content on the system's Liquid Glass (macOS 26), or on a dark blur on older systems.
+@MainActor
+func glassBacked<Content: View>(_ content: Content, size: NSSize, radius: CGFloat) -> NSView {
+    let hosting = NSHostingView(rootView: content)
+    hosting.sizingOptions = []                 // the container's size decides, not the SwiftUI ideal size
+    hosting.frame = NSRect(origin: .zero, size: size)
+    hosting.autoresizingMask = [.width, .height]
+    hosting.wantsLayer = true                  // clip the content to the same rounded shape, so no square corners show
+    hosting.layer?.cornerRadius = radius
+    hosting.layer?.cornerCurve = .continuous
+    hosting.layer?.masksToBounds = true
+    if #available(macOS 26.0, *) {
+        let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
+        glass.cornerRadius = radius
+        glass.contentView = hosting
+        return glass
+    }
+    let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
+    blur.material = .menu
+    blur.blendingMode = .behindWindow
+    blur.state = .active
+    blur.wantsLayer = true
+    blur.layer?.cornerRadius = radius
+    blur.layer?.cornerCurve = .continuous
+    blur.layer?.masksToBounds = true
+    let tint = TintView(frame: blur.bounds)
+    tint.autoresizingMask = [.width, .height]
+    blur.addSubview(tint)
+    blur.addSubview(hosting)
+    return blur
+}
+
 /// A menu-bar item that opens a panel on left-click and a regular menu on right-click (or ctrl-click).
 @MainActor
 final class StatusItemController: NSObject {
@@ -55,32 +87,7 @@ final class StatusItemController: NSObject {
         panel.collectionBehavior = [.transient, .moveToActiveSpace, .fullScreenAuxiliary]
         panel.onResignKey = { [weak self] in self?.closePopover() }
 
-        let hosting = NSHostingView(rootView: content)
-        hosting.sizingOptions = []                 // the panel's size decides, not the SwiftUI ideal size
-        hosting.frame = NSRect(origin: .zero, size: size)
-        hosting.autoresizingMask = [.width, .height]
-        if #available(macOS 26.0, *) {
-            // The same Liquid Glass the system gives its own menu-bar panels.
-            let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
-            glass.cornerRadius = 16
-            glass.contentView = hosting
-            panel.contentView = glass
-        } else {
-            let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-            blur.material = .menu
-            blur.blendingMode = .behindWindow
-            blur.state = .active
-            blur.wantsLayer = true
-            blur.layer?.cornerRadius = 12
-            blur.layer?.cornerCurve = .continuous
-            blur.layer?.masksToBounds = true
-            let tint = TintView(frame: blur.bounds)
-            tint.autoresizingMask = [.width, .height]
-            blur.addSubview(tint)
-            hosting.frame = blur.bounds
-            blur.addSubview(hosting)
-            panel.contentView = blur
-        }
+        panel.contentView = glassBacked(content, size: size, radius: 16)
     }
 
     func setTitle(_ text: String) { statusItem.button?.title = text.isEmpty ? "" : " " + text }
@@ -108,6 +115,7 @@ final class StatusItemController: NSObject {
         panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+        DispatchQueue.main.async { [weak panel] in panel?.invalidateShadow() }
     }
 
     func closePopover() {
