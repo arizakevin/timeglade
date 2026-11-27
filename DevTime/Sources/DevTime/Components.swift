@@ -151,6 +151,14 @@ struct UsageHeader: View {
     let usage: UsageSummary
     var big: CGFloat = 34
 
+    private var legend: String {
+        switch usage.lens {
+        case .sites: "In a web browser"
+        case .pages: "On web pages with a title"
+        default: "At the computer, any app"
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
@@ -159,7 +167,7 @@ struct UsageHeader: View {
                 Spacer()
                 Text(Fmt.range(period: usage.period, interval: usage.interval)).font(.system(size: 11)).foregroundStyle(.secondary)
             }
-            LegendDot(color: Theme.active, text: "At the computer (any app, any site)")
+            LegendDot(color: Theme.active, text: legend)
         }
     }
 }
@@ -189,7 +197,7 @@ struct UsageList: View {
                     }
                     SplitBar(active: r.seconds, background: 0, scale: scale)
                 }
-                .help("\(Int((r.seconds / max(usage.total, 1) * 100).rounded()))% of computer time")
+                .help("\(Int((r.seconds / max(usage.total, 1) * 100).rounded()))% of this total")
             }
         }
     }

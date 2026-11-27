@@ -159,8 +159,9 @@ struct Loader {
         let to = Self.dayFormat.string(from: min(full.end, now.addingTimeInterval(86400)))
         let kind = lens.usageKind ?? "app"
 
-        let total = db.query("SELECT SUM(seconds) FROM usage WHERE kind = 'total' AND day >= ? AND day < ?",
-                             [.text(from), .text(to)]) { $0.double(0) }.first ?? 0
+        // Each lens has its own total: all computer time for apps, browser time for sites, titled web pages for pages.
+        let total = db.query("SELECT SUM(seconds) FROM usage WHERE kind = ? AND day >= ? AND day < ?",
+                             [.text(kind), .text(from), .text(to)]) { $0.double(0) }.first ?? 0
         let rows = db.query("""
             SELECT key, MAX(label), SUM(seconds) FROM usage WHERE kind = ? AND day >= ? AND day < ?
             GROUP BY key HAVING SUM(seconds) >= 10 ORDER BY 3 DESC LIMIT 300
@@ -174,8 +175,8 @@ struct Loader {
         let (cs, ce, unit) = chartRange(period: period, full: full, now: now)
         let monthly = unit == .month
         var byBucket: [String: Double] = [:]
-        for (day, secs) in db.query("SELECT day, seconds FROM usage WHERE kind = 'total' AND day >= ? AND day < ?",
-                                    [.text(Self.dayFormat.string(from: cs)), .text(Self.dayFormat.string(from: ce))],
+        for (day, secs) in db.query("SELECT day, SUM(seconds) FROM usage WHERE kind = ? AND day >= ? AND day < ? GROUP BY day",
+                                    [.text(kind), .text(Self.dayFormat.string(from: cs)), .text(Self.dayFormat.string(from: ce))],
                                     { ($0.text(0), $0.double(1)) }) {
             byBucket[monthly ? String(day.prefix(7)) : day, default: 0] += secs
         }

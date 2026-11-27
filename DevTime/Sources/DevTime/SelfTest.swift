@@ -34,6 +34,11 @@ enum SelfTest {
         guard let db = Database(path: AppPaths.database, readOnly: false) else { print("cannot open db"); return }
         db.createSchema()
         Rollup.refresh(db: db, config: EngineConfig.load())
+        let loader = Loader(db: db)
+        for lens in [Lens.apps, .sites, .pages] {
+            let u = loader.usage(.week, lens: lens)
+            print("week \(lens.title): total \(Fmt.duration(u.total)), \(u.rows.count) rows, chart \(u.points.map { String(format: "%.1f", $0.hours) }.joined(separator: " "))")
+        }
         let rows = db.query("SELECT day, kind, key, label, seconds FROM usage ORDER BY day DESC, kind, seconds DESC", [],
                             { ($0.text(0), $0.text(1), $0.text(2), $0.text(3), Int($0.int(4))) })
         var shown: [String: Int] = [:]
