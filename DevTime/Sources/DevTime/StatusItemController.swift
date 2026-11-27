@@ -55,25 +55,32 @@ final class StatusItemController: NSObject {
         panel.collectionBehavior = [.transient, .moveToActiveSpace, .fullScreenAuxiliary]
         panel.onResignKey = { [weak self] in self?.closePopover() }
 
-        let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-        blur.material = .menu
-        blur.blendingMode = .behindWindow
-        blur.state = .active
-        blur.wantsLayer = true
-        blur.layer?.cornerRadius = 12
-        blur.layer?.cornerCurve = .continuous
-        blur.layer?.masksToBounds = true
-        blur.layer?.borderWidth = 0.5
-        blur.layer?.borderColor = NSColor.separatorColor.cgColor
-        let tint = TintView(frame: blur.bounds)
-        tint.autoresizingMask = [.width, .height]
-        blur.addSubview(tint)
         let hosting = NSHostingView(rootView: content)
         hosting.sizingOptions = []                 // the panel's size decides, not the SwiftUI ideal size
-        hosting.frame = blur.bounds
+        hosting.frame = NSRect(origin: .zero, size: size)
         hosting.autoresizingMask = [.width, .height]
-        blur.addSubview(hosting)
-        panel.contentView = blur
+        if #available(macOS 26.0, *) {
+            // The same Liquid Glass the system gives its own menu-bar panels.
+            let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
+            glass.cornerRadius = 16
+            glass.contentView = hosting
+            panel.contentView = glass
+        } else {
+            let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
+            blur.material = .menu
+            blur.blendingMode = .behindWindow
+            blur.state = .active
+            blur.wantsLayer = true
+            blur.layer?.cornerRadius = 12
+            blur.layer?.cornerCurve = .continuous
+            blur.layer?.masksToBounds = true
+            let tint = TintView(frame: blur.bounds)
+            tint.autoresizingMask = [.width, .height]
+            blur.addSubview(tint)
+            hosting.frame = blur.bounds
+            blur.addSubview(hosting)
+            panel.contentView = blur
+        }
     }
 
     func setTitle(_ text: String) { statusItem.button?.title = text.isEmpty ? "" : " " + text }
