@@ -189,6 +189,19 @@ struct Loader {
             guard let next = calendar.date(byAdding: unit, value: 1, to: d) else { break }
             d = next
         }
-        return UsageSummary(lens: lens, period: period, interval: full, total: total, rows: rows, points: points, bucketUnit: unit)
+        var pagesBySite: [String: [UsageRow]] = [:]
+        if lens == .sites || lens == .pages {
+            let pages = db.query("""
+                SELECT key, MAX(label), SUM(seconds) FROM usage WHERE kind = 'page' AND day >= ? AND day < ?
+                GROUP BY key HAVING SUM(seconds) >= 10 ORDER BY 3 DESC LIMIT 2000
+                """, [.text(from), .text(to)]) { r -> (String, UsageRow) in
+                let key = r.text(0)
+                let site = key.components(separatedBy: "|").first ?? key
+                return (site, UsageRow(id: key, label: r.text(1), seconds: r.double(2), detail: site))
+            }
+            for (site, row) in pages { pagesBySite[site, default: []].append(row) }
+        }
+        return UsageSummary(lens: lens, period: period, interval: full, total: total, rows: rows, points: points, bucketUnit: unit,
+                            pagesBySite: pagesBySite)
     }
 }

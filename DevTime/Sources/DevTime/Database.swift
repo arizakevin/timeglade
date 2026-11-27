@@ -96,3 +96,11 @@ extension OpaquePointer {
     func int(_ col: Int32) -> Int64 { sqlite3_column_int64(self, col) }
     func double(_ col: Int32) -> Double { sqlite3_column_double(self, col) }
 }
+
+extension OpaquePointer {
+    func blob(_ col: Int32) -> Data? {
+        guard let p = sqlite3_column_blob(self, col) else { return nil }
+        let n = Int(sqlite3_column_bytes(self, col))
+        return n > 0 ? Data(bytes: p, count: n) : nil
+    }
+}

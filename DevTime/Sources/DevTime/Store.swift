@@ -11,8 +11,12 @@ struct Health: Equatable {
 
 @MainActor
 final class Store: ObservableObject {
-    @Published var period: Period = .week { didSet { refresh() } }
-    @Published var lens: Lens = .projects { didSet { refresh() } }
+    @Published var period: Period = .week { didSet { refresh(); if lens == .github { loadGitHub() } } }
+    @Published var lens: Lens = .projects { didSet { refresh(); if lens == .github { loadGitHub() } } }
+    @Published private(set) var github: GitHubState = .idle
+    private var githubCache: [Period: GHSnapshot] = [:]
+    /// Details window, Pages view: nest pages under their site.
+    @Published var groupPages = true
     @Published private(set) var usage: UsageSummary?
     @Published private(set) var summary: Summary?
     @Published private(set) var todayTotal: TimeInterval = 0
@@ -54,6 +58,29 @@ final class Store: ObservableObject {
         usage = lens == .projects ? nil : loader.usage(period, lens: lens)
         todayTotal = loader.todayTotal()
         health.lastProcessed = loader.lastSync()
+    }
+
+    /// Fetches GitHub activity for the current period (cached for 10 minutes per period).
+    func loadGitHub(force: Bool = false) {
+        let p = period
+        if !force, let cached = githubCache[p], Date().timeIntervalSince(cached.fetchedAt) < 600 {
+            github = .ready(cached)
+            return
+        }
+        var previous: GHSnapshot?
+        if case .ready(let s) = github { previous = s } else if case .loading(let s) = github { previous = s }
+        github = .loading(previous ?? githubCache[p])
+        Task {
+            let result: GitHubState = await Task.detached {
+                do { return .ready(try GitHubClient.fetch(period: p)) }
+                catch GitHubClient.Failure.missing { return .notConnected("The GitHub CLI isn't installed. Install it with: brew install gh") }
+                catch GitHubClient.Failure.notSignedIn { return .notConnected("Sign in to GitHub once in Terminal with: gh auth login") }
+                catch GitHubClient.Failure.other(let m) { return .failed(m) }
+                catch { return .failed(error.localizedDescription) }
+            }.value
+            if case .ready(let snap) = result { githubCache[snap.period] = snap }
+            if p == period { github = result }
+        }
     }
 
     func processNow() {

@@ -16,6 +16,14 @@ from the same samples (only counted while you were at the keyboard). Sites come 
 macOS exposes it, otherwise from the window title. Private/incognito windows are never recorded (only that a browser was open).
 A daily rollup (`usage` table) is kept forever; the raw titles are deleted after 30 days.
 
+Rows show icons: app icons from the installed apps, site icons read from your browsers' own favicon caches (nothing is
+downloaded), and project icons found inside the project folder (Xcode app icon sets, Android launcher icons, web
+favicons/touch icons, ...). Sites can be opened to show the pages visited on them; the Details window can group pages by site.
+
+The **GitHub** view shows your activity (commits, pull requests opened and merged, reviews, top repositories, a
+contribution heatmap, recent commits) through the GitHub CLI you are already signed in with (`gh auth login`).
+DevTime never sees or stores a token.
+
 Each 30 s slot gets exactly one label, so totals never double count:
 
 1. You're at the keyboard (input in the last 3 min) and the front window names a project (title or URL), or it's a
@@ -30,6 +38,7 @@ Each 30 s slot gets exactly one label, so totals never double count:
 
 ```bash
 DevTime/build.sh --install     # builds, makes the icon, signs, installs to /Applications and starts it
+                               # (first stops every older copy so two instances never coexist)
 ```
 
 Turn on "Launch at login" from the app's ⋯ menu.

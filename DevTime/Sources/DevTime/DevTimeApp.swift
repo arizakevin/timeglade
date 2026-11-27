@@ -22,6 +22,21 @@ enum DevTimeMain {
         if args.contains("--test-ticks") { SelfTest.ticks(args); exit(0) }
         if args.contains("--test-live") { SelfTest.live(args); exit(0) }
         if args.contains("--test-rollup") { SelfTest.rollup(); exit(0) }
+        if args.contains("--test-icons") { SelfTest.icons(); exit(0) }
+        if args.contains("--test-github") { SelfTest.github(); exit(0) }
+
+
+        // A bare dev binary (swift build output, not inside an .app) must never start as a second menu-bar instance.
+        guard Bundle.main.bundleIdentifier != nil else {
+            print("This is not running from an app bundle. Use build.sh --install, or one of the --test-* / --snapshot flags.")
+            exit(2)
+        }
+        // Only one copy of the installed app: if another is already running, show it and quit this one.
+        let me = ProcessInfo.processInfo.processIdentifier
+        if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier!).first(where: { $0.processIdentifier != me }) {
+            other.activate()
+            exit(0)
+        }
 
         let app = NSApplication.shared
         let d = AppDelegate()
@@ -46,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.engine = engine
         self.store = store
         engine.start()
+        IconStore.shared.start()
 
         let controller = StatusItemController(
             symbol: "timer", title: " " + store.todayText, size: NSSize(width: 380, height: 580),

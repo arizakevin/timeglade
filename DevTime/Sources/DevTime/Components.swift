@@ -96,7 +96,7 @@ struct ProjectRow: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 8) {
-                Circle().fill(Theme.color(for: project.id)).frame(width: 8, height: 8)
+                ProjectIconView(name: project.id, size: 20)
                 Text(project.id).font(.system(size: 13, weight: .medium)).lineLimit(1)
                 Spacer()
                 Text(Fmt.duration(project.total)).font(.system(size: 13)).monospacedDigit()
@@ -172,34 +172,137 @@ struct UsageHeader: View {
     }
 }
 
-/// Ranked list with a bar per row.
+/// Ranked list with a bar per row. Sites can be opened to show the pages visited on them.
 struct UsageList: View {
     let usage: UsageSummary
     var limit: Int? = nil
+    /// Pages view only: nest pages under their site instead of one flat list.
+    var groupPages = true
+    @State private var open: Set<String> = []
+    @State private var closed: Set<String> = []
 
     private var rows: [UsageRow] { limit.map { Array(usage.rows.prefix($0)) } ?? usage.rows }
 
     var body: some View {
-        let scale = rows.map(\.seconds).max() ?? 1
         VStack(alignment: .leading, spacing: 11) {
-            if rows.isEmpty {
-                Text(emptyText).font(.system(size: 12)).foregroundStyle(.secondary)
+            switch usage.lens {
+            case .pages where groupPages: grouped
+            case .sites: sites
+            default: flat
             }
+        }
+    }
+
+    // MARK: flat (apps, or pages without grouping)
+
+    private var flat: some View {
+        let scale = rows.map(\.seconds).max() ?? 1
+        return VStack(alignment: .leading, spacing: 11) {
+            if rows.isEmpty { Text(emptyText).font(.system(size: 12)).foregroundStyle(.secondary) }
             ForEach(rows) { r in
                 VStack(spacing: 4) {
                     HStack(spacing: 8) {
+                        icon(for: r)
                         Text(r.label).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                        if let d = r.detail, !d.isEmpty {
-                            Text(d).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
-                        }
+                        if let d = r.detail, !d.isEmpty { Text(d).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
                         Spacer(minLength: 6)
                         Text(Fmt.duration(r.seconds)).font(.system(size: 13)).monospacedDigit()
                     }
                     SplitBar(active: r.seconds, background: 0, scale: scale)
                 }
-                .help("\(Int((r.seconds / max(usage.total, 1) * 100).rounded()))% of this total")
+                .help(share(r.seconds))
             }
         }
+    }
+
+    @ViewBuilder
+    private func icon(for r: UsageRow) -> some View {
+        switch usage.lens {
+        case .apps: AppIconView(name: r.label, size: 20)
+        case .sites: SiteIconView(label: r.label, size: 20)
+        case .pages: SiteIconView(label: r.detail ?? r.label, size: 20)
+        case .projects, .github: ProjectIconView(name: r.label, size: 20)
+        }
+    }
+
+    // MARK: sites with pages nested
+
+    private var sites: some View {
+        let scale = rows.map(\.seconds).max() ?? 1
+        return VStack(alignment: .leading, spacing: 11) {
+            if rows.isEmpty { Text(emptyText).font(.system(size: 12)).foregroundStyle(.secondary) }
+            ForEach(rows) { r in
+                let pages = usage.pagesBySite[r.label] ?? usage.pagesBySite[r.id] ?? []
+                VStack(alignment: .leading, spacing: 6) {
+                    siteHeader(label: r.label, seconds: r.seconds, scale: scale, hasPages: !pages.isEmpty, isOpen: open.contains(r.id)) {
+                        if open.contains(r.id) { open.remove(r.id) } else { open.insert(r.id) }
+                    }
+                    if open.contains(r.id) { pageList(pages, siteTotal: r.seconds) }
+                }
+                .help(share(r.seconds))
+            }
+        }
+    }
+
+    // MARK: pages grouped by site
+
+    private var grouped: some View {
+        let groups = usage.pagesBySite.map { (site: $0.key, pages: $0.value, total: $0.value.reduce(0) { $0 + $1.seconds }) }
+            .sorted { $0.total > $1.total }
+        let scale = groups.first?.total ?? 1
+        return VStack(alignment: .leading, spacing: 11) {
+            if groups.isEmpty { Text(emptyText).font(.system(size: 12)).foregroundStyle(.secondary) }
+            ForEach(groups, id: \.site) { g in
+                VStack(alignment: .leading, spacing: 6) {
+                    siteHeader(label: g.site, seconds: g.total, scale: scale, hasPages: true, isOpen: !closed.contains(g.site)) {
+                        if closed.contains(g.site) { closed.remove(g.site) } else { closed.insert(g.site) }
+                    }
+                    if !closed.contains(g.site) { pageList(g.pages, siteTotal: g.total) }
+                }
+            }
+        }
+    }
+
+    // MARK: pieces
+
+    private func siteHeader(label: String, seconds: TimeInterval, scale: TimeInterval, hasPages: Bool, isOpen: Bool,
+                            toggle: @escaping () -> Void) -> some View {
+        VStack(spacing: 4) {
+            Button(action: toggle) {
+                HStack(spacing: 8) {
+                    Image(systemName: isOpen ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(hasPages ? Color.secondary : Color.clear).frame(width: 10)
+                    SiteIconView(label: label, size: 20)
+                    Text(label).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 6)
+                    Text(Fmt.duration(seconds)).font(.system(size: 13)).monospacedDigit()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).disabled(!hasPages)
+            SplitBar(active: seconds, background: 0, scale: scale)
+        }
+    }
+
+    private func pageList(_ pages: [UsageRow], siteTotal: TimeInterval) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(pages.prefix(10)) { p in
+                HStack(spacing: 8) {
+                    Text(p.label).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 6)
+                    Text(Fmt.duration(p.seconds)).font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            if pages.count > 10 {
+                Text("+\(pages.count - 10) more pages").font(.system(size: 10)).foregroundStyle(.tertiary)
+            }
+            if pages.isEmpty { Text("No page titles recorded").font(.system(size: 10)).foregroundStyle(.tertiary) }
+        }
+        .padding(.leading, 38)
+    }
+
+    private func share(_ seconds: TimeInterval) -> String {
+        "\(Int((seconds / max(usage.total, 1) * 100).rounded()))% of this total"
     }
 
     private var emptyText: String {

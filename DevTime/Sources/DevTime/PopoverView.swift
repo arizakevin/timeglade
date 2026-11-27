@@ -22,6 +22,10 @@ struct PopoverView: View {
 
             if store.databaseMissing {
                 missing
+            } else if store.lens == .github {
+                ScrollView { GitHubView(store: store, compact: true).frame(maxWidth: .infinity, alignment: .leading) }
+                    .scrollIndicators(.never)
+                    .frame(maxHeight: .infinity, alignment: .top)
             } else if store.lens != .projects, let u = store.usage {
                 UsageHeader(usage: u)
                 TimeChart(usage: u)

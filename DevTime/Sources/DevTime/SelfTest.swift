@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 /// Developer checks against the old Python engine's database. Run with DEVTIME_DATA_DIR pointing at an empty folder.
 enum SelfTest {
@@ -27,6 +28,48 @@ enum SelfTest {
             let pb = Dictionary(uniqueKeysWithValues: p.query("SELECT project, SUM(end-start)/3600 FROM spans GROUP BY 1", [], { ($0.text(0), $0.double(1)) }))
             for (proj, h) in pa.prefix(8) { print(String(format: "  %-14@ native %6.2f h | python %6.2f h", proj as NSString, h, pb[proj] ?? 0)) }
         }
+    }
+
+    /// Fetches GitHub activity through gh and prints a summary for each period.
+    static func github() {
+        for period in [Period.day, .week, .month] {
+            let t0 = Date()
+            do {
+                let s = try GitHubClient.fetch(period: period)
+                print("\(period.title): @\(s.login) commits \(s.commits), PRs \(s.pullRequests), merged \(s.mergedCount), reviews \(s.reviews); " +
+                      "year \(s.yearTotal) in \(s.weeks.count) weeks; repos \(s.repos.prefix(3).map { "\($0.name)(\($0.commits))" }.joined(separator: ", ")); " +
+                      "merged list \(s.merged.count), opened \(s.opened.count), commits \(s.recentCommits.count)  [\(String(format: "%.1f", Date().timeIntervalSince(t0)))s]")
+                if period == .week, let first = s.recentCommits.first { print("  latest commit: \(first.repo): \(first.message)") }
+            } catch { print("\(period.title): \(error)") }
+        }
+    }
+
+    /// Finds project icons and imports browser favicons, printing what it found (nothing is written outside a temp folder).
+    static func icons() {
+        let cfg = EngineConfig.load()
+        let resolver = ProjectResolver(config: cfg)
+        var seen = Set<String>()
+        for root in cfg.roots.map({ ($0 as NSString).expandingTildeInPath }) {
+            for name in ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).sorted() where !name.hasPrefix(".") {
+                let dir = root + "/" + name
+                var isDir: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue,
+                      resolver.project(forPath: dir) == name, seen.insert(name).inserted else { continue }
+                let t0 = Date()
+                if let hit = ProjectIconFinder.find(in: dir) {
+                    let ok = NSImage(contentsOfFile: hit.path).map { "loads \(Int($0.size.width))px" } ?? "DOES NOT LOAD"
+                    print("\(name.padding(toLength: 22, withPad: " ", startingAt: 0)) \(hit.why) (\(hit.score)) \(ok)  \(hit.path.replacingOccurrences(of: dir, with: "."))  \(String(format: "%.1f", Date().timeIntervalSince(t0)))s")
+                } else {
+                    print("\(name.padding(toLength: 22, withPad: " ", startingAt: 0)) no icon found")
+                }
+            }
+        }
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("devtime-icons-test")
+        try? FileManager.default.removeItem(at: tmp)
+        let n = FaviconImporter.run(into: tmp)
+        let files = ((try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? []).sorted()
+        print("favicons: \(n) sites, e.g. \(files.prefix(12).joined(separator: ", "))")
+        try? FileManager.default.removeItem(at: tmp)
     }
 
     /// Recomputes the usage rollup from the samples in DEVTIME_DATA_DIR and prints the top apps, sites and pages.

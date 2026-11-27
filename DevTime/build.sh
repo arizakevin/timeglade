@@ -37,14 +37,27 @@ if [[ -n "$IDENTITY" ]] && codesign --force --deep --sign "$IDENTITY" "$APP" 2>/
   echo "Signed with Apple Development identity $IDENTITY"
 else
   codesign --force --deep --sign - "$APP"
+  SIGNED_ADHOC=1
   echo "Signed ad-hoc"
 fi
 echo "Built $APP"
 
 if [[ "${1:-}" == "--install" ]]; then
+  # Remove every older copy first so two instances (and two permission entries) never coexist:
+  # the installed app, a build-folder copy and any bare dev binary left running by a test.
   pkill -x DevTime 2>/dev/null || true
+  pkill -f "DevTime.app/Contents/MacOS/DevTime" 2>/dev/null || true
+  pkill -f ".build/release/DevTime" 2>/dev/null || true
+  for _ in {1..30}; do pgrep -x DevTime >/dev/null || break; sleep 0.3; done
+  pkill -9 -x DevTime 2>/dev/null || true
   rm -rf /Applications/DevTime.app
   ditto "$APP" /Applications/DevTime.app
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/DevTime.app >/dev/null 2>&1 || true
   open /Applications/DevTime.app
-  echo "Installed and started /Applications/DevTime.app"
+  sleep 2
+  echo "Installed /Applications/DevTime.app; running: $(pgrep -x DevTime | tr '\n' ' ')"
+  [[ "$(pgrep -x DevTime | wc -l | tr -d ' ')" == "1" ]] || echo "WARNING: expected exactly one DevTime process"
+  if [[ "${SIGNED_ADHOC:-0}" == "1" ]]; then
+    echo "NOTE: signed ad-hoc, so macOS may ask for permissions again. In System Settings, remove any duplicate DevTime entries."
+  fi
 fi

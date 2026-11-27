@@ -26,13 +26,13 @@ enum Period: String, CaseIterable, Identifiable {
 
 /// What the lists show: your projects (the dev lens) or everything you did on the computer.
 enum Lens: String, CaseIterable, Identifiable {
-    case projects, apps, sites, pages
+    case projects, apps, sites, pages, github
     var id: String { rawValue }
     var title: String {
-        switch self { case .projects: "Projects"; case .apps: "Apps"; case .sites: "Sites"; case .pages: "Pages" }
+        switch self { case .projects: "Projects"; case .apps: "Apps"; case .sites: "Sites"; case .pages: "Pages"; case .github: "GitHub" }
     }
     var usageKind: String? {
-        switch self { case .projects: nil; case .apps: "app"; case .sites: "site"; case .pages: "page" }
+        switch self { case .projects, .github: nil; case .apps: "app"; case .sites: "site"; case .pages: "page" }
     }
 }
 
@@ -52,6 +52,8 @@ struct UsageSummary {
     var rows: [UsageRow]
     var points: [ChartPoint]
     var bucketUnit: Calendar.Component
+    /// Page titles grouped by the site they belong to (filled for the Sites and Pages views).
+    var pagesBySite: [String: [UsageRow]] = [:]
 }
 
 struct ProjectTotal: Identifiable {

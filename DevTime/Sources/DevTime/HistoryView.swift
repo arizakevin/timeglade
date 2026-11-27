@@ -16,10 +16,15 @@ struct HistoryView: View {
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
 
-            if store.lens != .projects, let u = store.usage {
+            if store.lens == .github {
+                ScrollView { GitHubView(store: store, compact: false).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 8) }
+            } else if store.lens != .projects, let u = store.usage {
                 UsageHeader(usage: u, big: 44)
                 TimeChart(usage: u, height: 200)
-                ScrollView { UsageList(usage: u).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 8) }
+                if u.lens == .pages {
+                    Toggle("Group pages by site", isOn: $store.groupPages).toggleStyle(.switch).controlSize(.small)
+                }
+                ScrollView { UsageList(usage: u, groupPages: store.groupPages).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 8) }
                 Text("Time counts only while you were at the keyboard (input within the last 3 minutes). Sites and pages come from the browser address bar and window titles. Private or incognito windows are never recorded, only that a browser was open.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else if let s = store.summary {
@@ -28,7 +33,7 @@ struct HistoryView: View {
                 Table(s.projects) {
                     TableColumn("Project") { p in
                         HStack(spacing: 8) {
-                            Circle().fill(Theme.color(for: p.id)).frame(width: 8, height: 8)
+                            ProjectIconView(name: p.id, size: 18)
                             Text(p.id)
                         }
                     }
