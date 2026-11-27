@@ -29,6 +29,7 @@ final class Engine: @unchecked Sendable {
     }
 
     func start() {
+        applyConfig()
         queue.async {
             let d = Database(path: AppPaths.database, readOnly: false)
             d?.createSchema()
@@ -42,8 +43,25 @@ final class Engine: @unchecked Sendable {
         sampleNow()
     }
 
+    private var features = Features.all
+
+    /// Re-reads the config after tabs were shown or hidden, and starts/stops what each tab needs.
+    func applyConfig() {
+        let cfg = EngineConfig.load()
+        let f = cfg.features
+        lock.lock(); features = f; lock.unlock()
+        WindowSampler.readsBrowserAddress = f.browserAddress
+        WindowSampler.detectsCalls = f.calls
+        IconStore.faviconsEnabled = f.faviconIcons
+        queue.async {
+            self.config = cfg
+            self.resolver = ProjectResolver(config: cfg)
+        }
+    }
+
     func sampleNow() {
-        guard let s = WindowSampler.current() else { return }
+        lock.lock(); let sampling = features.sampling; lock.unlock()
+        guard sampling, let s = WindowSampler.current() else { return }
         lock.lock()
         buffer.append(s)
         _lastSampleAt = Date()
@@ -93,13 +111,15 @@ final class Engine: @unchecked Sendable {
             resolver = ProjectResolver(config: config)
             lastResolverRefresh = Date()
         }
-        ClaudeIngest(db: db, resolver: resolver).run()
+        let feat = config.features
+        // Project time needs the Claude Code logs and the tick builder; skip both while the Projects tab is hidden.
+        if feat.projects { ClaudeIngest(db: db, resolver: resolver).run() }
 
         let now = Date().timeIntervalSince1970
         let end = ((now - Self.settle) / 30).rounded(.down) * 30
         let last = db.meta("synced_until").flatMap(Double.init) ?? (end - 3600)
         let start = ((last - 15 * 60) / 30).rounded(.down) * 30
-        if end > start + 30 {
+        if feat.projects, end > start + 30 {
             let rows = TickBuilder.build(db: db, resolver: resolver, start: start, end: end)
             db.transaction {
                 for r in rows {
@@ -111,7 +131,7 @@ final class Engine: @unchecked Sendable {
             }
             db.setMeta("synced_until", String(end))
         }
-        Rollup.refresh(db: db, config: config)
+        if feat.usage { Rollup.refresh(db: db, config: config) }
         // Keep raw window titles for 30 days only (the daily rollup above is kept).
         db.exec("DELETE FROM samples WHERE ts < ?", [.int(Int64(now) - 30 * 86400)])
         db.exec("DELETE FROM prompts WHERE ts < ?", [.double(now - 400 * 86400)])

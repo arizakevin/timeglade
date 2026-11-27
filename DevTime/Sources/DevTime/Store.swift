@@ -12,7 +12,7 @@ struct Health: Equatable {
 @MainActor
 final class Store: ObservableObject {
     @Published var period: Period = .week { didSet { refresh(); if lens == .github { loadGitHub() } } }
-    @Published var lens: Lens = .projects { didSet { refresh(); if lens == .github { loadGitHub() } } }
+    @Published var lens: Lens = Lens.projects { didSet { refresh(); if lens == .github { loadGitHub() } } }
     @Published private(set) var github: GitHubState = .idle
     private var githubCache: [Period: GHSnapshot] = [:]
     /// Details window, Pages view: nest pages under their site.
@@ -48,7 +48,28 @@ final class Store: ObservableObject {
         }
     }
 
-    var todayText: String { Fmt.menuBar(todayTotal) }
+    /// Hidden tabs (switched off in Settings). Their data sources stop; what was collected is kept.
+    @Published private(set) var hiddenLenses: Set<Lens> = Set(EngineConfig.load().hiddenLenses.compactMap { Lens(rawValue: $0) })
+
+    var visibleLenses: [Lens] { Lens.allCases.filter { !hiddenLenses.contains($0) } }
+    func isVisible(_ lens: Lens) -> Bool { !hiddenLenses.contains(lens) }
+
+    /// The time in the menu bar comes from project time, so it goes away with the Projects tab.
+    var todayText: String { isVisible(.projects) ? Fmt.menuBar(todayTotal) : "" }
+
+    /// Shows or hides a tab (at least one stays visible) and starts or stops the data it needs.
+    func setVisible(_ lens: Lens, _ visible: Bool) {
+        var hidden = hiddenLenses
+        if visible { hidden.remove(lens) } else { hidden.insert(lens) }
+        guard hidden.count < Lens.allCases.count else { return }          // never hide every tab
+        hiddenLenses = hidden
+        var cfg = EngineConfig.load()
+        cfg.hiddenLenses = hidden.map(\.rawValue).sorted()
+        cfg.save()
+        engine?.applyConfig()
+        if hidden.contains(self.lens) { self.lens = visibleLenses.first ?? .projects }
+        refresh()
+    }
 
     func refresh() {
         health.accessibility = WindowSampler.accessibilityTrusted
@@ -70,6 +91,7 @@ final class Store: ObservableObject {
 
     /// Fetches GitHub activity for the current period (cached for 10 minutes per period).
     func loadGitHub(force: Bool = false) {
+        guard isVisible(.github) else { return }
         let p = period
         if !force, let cached = githubCache[p], Date().timeIntervalSince(cached.fetchedAt) < 600 {
             github = .ready(cached)

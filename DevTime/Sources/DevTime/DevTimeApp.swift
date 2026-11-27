@@ -119,6 +119,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         periodItem.submenu = periods
         menu.addItem(periodItem)
 
+        let tabsMenu = NSMenu()
+        for lens in Lens.allCases {
+            tabsMenu.addItem(ClosureMenuItem(lens.title, checked: store.isVisible(lens)) { store.setVisible(lens, !store.isVisible(lens)) })
+        }
+        let tabsItem = NSMenuItem(title: "Tabs", action: nil, keyEquivalent: "")
+        tabsItem.submenu = tabsMenu
+        menu.addItem(tabsItem)
         menu.addItem(.separator())
         let profileMenu = NSMenu()
         profileMenu.addItem(ClosureMenuItem("No profile", checked: store.activeProfile.isEmpty) { store.setActiveProfile("") })

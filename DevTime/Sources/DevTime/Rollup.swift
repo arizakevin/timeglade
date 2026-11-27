@@ -44,6 +44,7 @@ enum Rollup {
         let day = f.string(from: dayStart)
         let per = Int(Engine.sampleEvery)
         let timeline = ProfileTimeline(db: db)
+        let feat = config.features
 
         var byProfile: [String: Totals] = [:]
         let rows = db.query("SELECT ts, app, title, url, idle, call FROM samples WHERE ts >= ? AND ts < ?",
@@ -56,7 +57,8 @@ enum Rollup {
             let cls = MeetingRules.classify(app: app, title: title, url: url)
 
             // Meetings: a detected call counts even when you aren't typing; a meeting window counts only while you are active.
-            if !call.isEmpty { t.meet[call, default: 0] += per }
+            if !feat.meetings {}
+            else if !call.isEmpty { t.meet[call, default: 0] += per }
             else if atKeyboard, let c = cls {
                 switch c.category {
                 case .meeting: t.meet[c.service, default: 0] += per
@@ -64,15 +66,15 @@ enum Rollup {
                 case .messaging: t.msg[c.service, default: 0] += per
                 }
             }
-            if call.isEmpty == false, atKeyboard, let c = cls, c.category == .calendar { t.cal[c.service, default: 0] += per }
+            if feat.meetings, call.isEmpty == false, atKeyboard, let c = cls, c.category == .calendar { t.cal[c.service, default: 0] += per }
 
             if atKeyboard {
                 t.total += per
-                t.apps[app, default: 0] += per
-                if browsers.contains(app) {
+                if feat.apps { t.apps[app, default: 0] += per }
+                if browsers.contains(app), feat.sites || feat.pages {
                     let host = siteHost(url: url, title: title)
-                    t.sites[host, default: 0] += per
-                    if !title.isEmpty {
+                    if feat.sites { t.sites[host, default: 0] += per }
+                    if feat.pages, !title.isEmpty {
                         let clean = cleanTitle(title)
                         t.pages["\(host)|\(clean)", default: (clean, 0)].n += per
                     }

@@ -33,6 +33,11 @@ A call is detected when the microphone is in use during a meeting window or whil
 filter every view by profile ("All profiles" / a profile / "No profile"). Time is tagged when it is recorded, from a log of
 when you switched, so switching is instant and earlier time keeps its profile. Claude's background "agent time" isn't profile-tagged.
 
+**Hide tabs you don't use** (gear in the Details window, ⋯ menu > Tabs, or right-click > Tabs). A hidden tab also stops the
+data source only it needs: Projects stops the Claude log reading and tick building (and the menu-bar time), Apps/Sites/Pages stop
+their rollups (Sites and Pages also stop reading the browser address bar and favicons), Meetings stops the microphone check,
+GitHub stops the `gh` calls. Window sampling stops only when every tab that uses it is hidden. Collected data is kept.
+
 Each 30 s slot gets exactly one label, so totals never double count:
 
 1. You're at the keyboard (input in the last 3 min) and the front window names a project (title or URL), or it's a

@@ -84,7 +84,11 @@ final class IconStore: ObservableObject {
         siteResolved.removeAll()
     }
 
+    /// Off while the Sites and Pages tabs are both hidden.
+    nonisolated(unsafe) static var faviconsEnabled = true
+
     private func refreshFavicons() {
+        guard Self.faviconsEnabled else { return }
         let dir = sitesDir
         queue.async {
             let n = FaviconImporter.run(into: dir)

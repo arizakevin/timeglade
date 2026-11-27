@@ -3,10 +3,16 @@ import SwiftUI
 /// Larger window: every project, all periods, bigger chart.
 struct HistoryView: View {
     @ObservedObject var store: Store
+    @State private var showSettings = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ProfileBar(store: store).frame(maxWidth: 520)
+            HStack {
+                ProfileBar(store: store).frame(maxWidth: 520)
+                Button { showSettings.toggle() } label: { Image(systemName: showSettings ? "gearshape.fill" : "gearshape") }
+                    .buttonStyle(.plain).help("Show or hide tabs")
+            }
+            if showSettings { TabSettingsView(store: store).frame(maxWidth: 520) }
 
             Picker("", selection: $store.period) {
                 ForEach(Period.allCases) { Text($0.title).tag($0) }
@@ -14,7 +20,7 @@ struct HistoryView: View {
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
 
             Picker("", selection: $store.lens) {
-                ForEach(Lens.allCases) { Text($0.title).tag($0) }
+                ForEach(store.visibleLenses) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
 

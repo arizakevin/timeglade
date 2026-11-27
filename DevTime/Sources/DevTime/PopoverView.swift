@@ -16,7 +16,7 @@ struct PopoverView: View {
             .labelsHidden()
 
             Picker("", selection: $store.lens) {
-                ForEach(Lens.allCases.filter { $0 != .pages }) { Text($0.title).tag($0) }
+                ForEach(store.visibleLenses.filter { $0 != .pages }) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -124,6 +124,11 @@ struct PopoverView: View {
                     Menu {
                         Button(store.processing ? "Updating…" : "Update now") { store.processNow() }.disabled(store.processing)
                         Divider()
+                        Menu("Tabs") {
+                            ForEach(Lens.allCases) { lens in
+                                Toggle(lens.title, isOn: Binding(get: { store.isVisible(lens) }, set: { store.setVisible(lens, $0) }))
+                            }
+                        }
                         Toggle("Launch at login", isOn: Binding(get: { store.launchAtLogin },
                                                                set: { store.setLaunchAtLogin($0) }))
                         if !store.health.accessibility {

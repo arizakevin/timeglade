@@ -22,6 +22,10 @@ enum WindowSampler {
 
     static var accessibilityTrusted: Bool { AXIsProcessTrusted() }
 
+    /// Set from the visible tabs: what the sampler is allowed to look at (main thread only).
+    nonisolated(unsafe) static var readsBrowserAddress = true
+    nonisolated(unsafe) static var detectsCalls = true
+
     /// Shows the macOS prompt (once) that leads to the Accessibility settings.
     static func requestAccessibility() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
@@ -86,14 +90,16 @@ enum WindowSampler {
                 if AXUIElementCopyAttributeValue(w, kAXTitleAttribute as CFString, &t) == .success { title = (t as? String) ?? "" }
                 var d: CFTypeRef?
                 if AXUIElementCopyAttributeValue(w, kAXDocumentAttribute as CFString, &d) == .success { url = (d as? String) ?? "" }
-                if url.isEmpty, Rollup.browsers.contains(name) { url = addressBarURL(in: w) ?? "" }
+                if url.isEmpty, readsBrowserAddress, Rollup.browsers.contains(name) { url = addressBarURL(in: w) ?? "" }
                 // Private windows: remember only that a browser was in use, never the page.
                 if privateWindow.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)) != nil { title = ""; url = "" }
             }
         }
         var sample = Sample(ts: now, app: name, title: title, url: url, idle: idleSeconds())
-        sample.mic = MeetingRules.micActive()
-        if sample.mic { sample.call = MeetingRules.callService(frontApp: name, title: title, url: url) }
+        if detectsCalls {
+            sample.mic = MeetingRules.micActive()
+            if sample.mic { sample.call = MeetingRules.callService(frontApp: name, title: title, url: url) }
+        }
         return sample
     }
 }

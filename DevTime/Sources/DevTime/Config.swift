@@ -16,6 +16,10 @@ struct EngineConfig: Codable {
     var projects: [ProjectRule] = []
     /// Names of the profiles you can switch between ("Job", "Personal", ...).
     var profiles: [String] = []
+    /// Tabs you switched off (Lens raw values). Their data sources stop running; collected data is kept.
+    var hiddenLenses: [String] = []
+
+    var features: Features { Features(hidden: Set(hiddenLenses)) }
 
     init() {}
 
@@ -31,6 +35,7 @@ struct EngineConfig: Codable {
         afkSeconds = try c.decodeIfPresent(Double.self, forKey: .afkSeconds) ?? d.afkSeconds
         projects = try c.decodeIfPresent([ProjectRule].self, forKey: .projects) ?? []
         profiles = try c.decodeIfPresent([String].self, forKey: .profiles) ?? []
+        hiddenLenses = try c.decodeIfPresent([String].self, forKey: .hiddenLenses) ?? []
     }
 
     func save() {
@@ -117,4 +122,27 @@ final class ProjectResolver {
         for (kw, name) in keywords where text.contains(kw) { return name }
         return nil
     }
+}
+
+/// Which data sources need to run, given the tabs that are visible.
+struct Features: Equatable {
+    var hidden: Set<String>
+
+    func shows(_ lens: Lens) -> Bool { !hidden.contains(lens.rawValue) }
+    var projects: Bool { shows(.projects) }
+    var apps: Bool { shows(.apps) }
+    var sites: Bool { shows(.sites) }
+    var pages: Bool { shows(.pages) }
+    var meetings: Bool { shows(.meetings) }
+    var github: Bool { shows(.github) }
+    /// Window sampling feeds everything except GitHub.
+    var sampling: Bool { projects || apps || sites || pages || meetings }
+    /// Reading the browser address bar is only for sites and pages.
+    var browserAddress: Bool { sites || pages }
+    /// Checking whether the microphone is in use is only for meetings.
+    var calls: Bool { meetings }
+    var usage: Bool { apps || sites || pages || meetings }
+    var faviconIcons: Bool { sites || pages }
+
+    static let all = Features(hidden: [])
 }
