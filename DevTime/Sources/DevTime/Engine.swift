@@ -17,6 +17,8 @@ final class Engine: @unchecked Sendable {
     private var _lastSampleAt: Date?
     private var lastResolverRefresh = Date()
     private var timers: [Timer] = []
+    private let sampleQueue = DispatchQueue(label: "devtime.sample", qos: .utility)
+    private var sampleTimer: DispatchSourceTimer?
 
     /// Called on the main thread after each processing pass.
     var onUpdate: (() -> Void)?
@@ -36,11 +38,14 @@ final class Engine: @unchecked Sendable {
             self.db = d
             self.process()
         }
-        timers = [
-            Timer.scheduledTimer(withTimeInterval: Self.sampleEvery, repeats: true) { [weak self] _ in self?.sampleNow() },
-            Timer.scheduledTimer(withTimeInterval: Self.processEvery, repeats: true) { [weak self] _ in self?.processNow() },
-        ]
-        sampleNow()
+        // Window sampling (accessibility calls, address-bar search, audio state) can take a moment, so it runs on its
+        // own queue and never on the main thread.
+        let t = DispatchSource.makeTimerSource(queue: sampleQueue)
+        t.schedule(deadline: .now(), repeating: Self.sampleEvery)
+        t.setEventHandler { [weak self] in self?.sampleNow() }
+        t.resume()
+        sampleTimer = t
+        timers = [Timer.scheduledTimer(withTimeInterval: Self.processEvery, repeats: true) { [weak self] _ in self?.processNow() }]
     }
 
     private var features = Features.all

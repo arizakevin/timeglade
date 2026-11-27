@@ -14,6 +14,7 @@ final class IconStore: ObservableObject {
     private var lastAppIndex = Date.distantPast
     private var siteResolved: [String: NSImage?] = [:]
     private var siteHosts: [String] = []
+    private var siteHostNorms: [(host: String, norm: String)] = []
     private var projectImages: [String: NSImage] = [:]
     private var projectMissing: Set<String> = []
     private var projectRequested: Set<String> = []
@@ -34,8 +35,29 @@ final class IconStore: ObservableObject {
 
     // MARK: apps
 
+    private var appIndexReady = false
+    private var indexing = false
+
+    /// Looks through the Applications folders in the background (a few hundred plist reads); icons show a generic
+    /// app icon until it finishes.
     private func indexApps() {
+        guard !indexing else { return }
+        indexing = true
         lastAppIndex = Date()
+        queue.async {
+            let map = Self.buildAppIndex()
+            DispatchQueue.main.async {
+                let store = IconStore.shared
+                store.appPaths = map
+                store.appImages.removeAll()
+                store.appIndexReady = true
+                store.indexing = false
+                store.version += 1
+            }
+        }
+    }
+
+    nonisolated private static func buildAppIndex() -> [String: String] {
         var map: [String: String] = [:]
         let fm = FileManager.default
         let home = NSHomeDirectory()
@@ -57,10 +79,7 @@ final class IconStore: ObservableObject {
                 }
             }
         }
-        for app in NSWorkspace.shared.runningApplications {
-            if let n = app.localizedName, let u = app.bundleURL { map[n.lowercased()] = u.path }
-        }
-        appPaths = map
+        return map
     }
 
     func hasApp(_ name: String) -> Bool { appPaths[name.lowercased()] != nil }
@@ -69,11 +88,16 @@ final class IconStore: ObservableObject {
         let key = name.lowercased()
         if let i = appImages[key] { return i }
         if appPaths[key] == nil, Date().timeIntervalSince(lastAppIndex) > 60 { indexApps() }
-        let image: NSImage
-        if let p = appPaths[key] { image = NSWorkspace.shared.icon(forFile: p) }
-        else { image = NSWorkspace.shared.icon(for: .applicationBundle) }
-        appImages[key] = image
-        return image
+        if let p = appPaths[key] {
+            let image = NSWorkspace.shared.icon(forFile: p)
+            appImages[key] = image
+            return image
+        }
+        // Not found (or still indexing): running apps are known right away; otherwise show the generic icon without caching it.
+        if let running = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName?.lowercased() == key }), let icon = running.icon {
+            return icon
+        }
+        return NSWorkspace.shared.icon(for: .applicationBundle)
     }
 
     // MARK: sites
@@ -81,6 +105,7 @@ final class IconStore: ObservableObject {
     private func reloadSiteList() {
         siteHosts = ((try? FileManager.default.contentsOfDirectory(atPath: sitesDir.path)) ?? [])
             .filter { $0.hasSuffix(".png") }.map { String($0.dropLast(4)) }
+        siteHostNorms = siteHosts.map { ($0, ProjectResolver.norm($0)) }
         siteResolved.removeAll()
     }
 
@@ -122,7 +147,7 @@ final class IconStore: ObservableObject {
         }
         let key = ProjectResolver.norm(label)
         guard key.count >= 4 else { return nil }
-        let match = siteHosts.filter { ProjectResolver.norm($0).contains(key) }.min { $0.count < $1.count }
+        let match = siteHostNorms.filter { $0.norm.contains(key) }.min { $0.host.count < $1.host.count }?.host
         return match.flatMap { NSImage(contentsOf: sitesDir.appendingPathComponent($0 + ".png")) }
     }
 

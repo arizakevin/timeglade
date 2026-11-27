@@ -5,6 +5,7 @@ enum Snapshot {
     @MainActor
     static func render(store: Store, to path: String, period: Period, history: Bool) {
         store.period = period
+        store.refreshNow()
         let view: AnyView = history
             ? AnyView(MainView(store: store, windowed: true).frame(width: 820, height: 760))
             : AnyView(MainView(store: store))

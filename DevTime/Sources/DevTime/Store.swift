@@ -36,7 +36,7 @@ final class Store: ObservableObject {
     /// `engine: nil` is used by --snapshot, which only reads.
     init(engine: Engine? = nil) {
         self.engine = engine
-        refresh()
+        if engine == nil { refreshNow() } else { refresh() }
         engine?.onUpdate = { [weak self] in
             Task { @MainActor in
                 self?.processing = false
@@ -71,22 +71,60 @@ final class Store: ObservableObject {
         refresh()
     }
 
+    /// What one refresh produces. Built off the main thread, published in one go.
+    struct RefreshResult {
+        var today: TimeInterval
+        var activeProfile: String
+        var summary: Summary
+        var meetings: MeetingsSummary?
+        var usage: UsageSummary?
+        var lastProcessed: Date?
+    }
+
+    private var refreshToken = 0
+
+    nonisolated private static func load(period: Period, lens: Lens, filter: String?) -> RefreshResult? {
+        guard let db = Database(path: AppPaths.database) else { return nil }
+        var loader = Loader(db: db)
+        let today = loader.todayTotal()
+        let active = db.meta("active_profile") ?? ""
+        loader.profile = filter
+        return RefreshResult(
+            today: today, activeProfile: active, summary: loader.summary(period),
+            meetings: lens == .meetings ? loader.meetings(period) : nil,
+            usage: [.projects, .github, .meetings].contains(lens) ? nil : loader.usage(period, lens: lens),
+            lastProcessed: loader.lastSync())
+    }
+
+    private func apply(_ r: RefreshResult?) {
+        guard let r else { databaseMissing = true; return }
+        databaseMissing = false
+        todayTotal = r.today
+        activeProfile = r.activeProfile
+        summary = r.summary
+        meetings = r.meetings
+        usage = r.usage
+        health.lastProcessed = r.lastProcessed
+    }
+
+    /// Reloads the numbers in the background; the interface keeps showing the previous ones until the new ones are ready.
     func refresh() {
         health.accessibility = WindowSampler.accessibilityTrusted
         health.lastSample = engine?.lastSampleAt
-        guard let db = Database(path: AppPaths.database) else {
-            databaseMissing = true
-            return
+        refreshToken += 1
+        let token = refreshToken
+        let (p, l, f) = (period, lens, filterProfile)
+        Task.detached(priority: .userInitiated) {
+            let result = Self.load(period: p, lens: l, filter: f)
+            await MainActor.run { if token == self.refreshToken { self.apply(result) } }
         }
-        databaseMissing = false
-        var loader = Loader(db: db)
-        todayTotal = loader.todayTotal()
-        activeProfile = db.meta("active_profile") ?? ""
-        loader.profile = filterProfile
-        summary = loader.summary(period)
-        meetings = lens == .meetings ? loader.meetings(period) : nil
-        usage = [.projects, .github, .meetings].contains(lens) ? nil : loader.usage(period, lens: lens)
-        health.lastProcessed = loader.lastSync()
+    }
+
+    /// Same as `refresh()` but waits for the data (developer checks and snapshots only).
+    func refreshNow() {
+        health.accessibility = WindowSampler.accessibilityTrusted
+        refreshToken += 1
+        apply(Self.load(period: period, lens: lens, filter: filterProfile))
     }
 
     /// Fetches GitHub activity for the current period (cached for 10 minutes per period).
