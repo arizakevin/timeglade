@@ -6,6 +6,7 @@ struct TickRow {
     var mode: String       // "active" | "background"
     var app: String
     var category: String
+    var profile = ""
 }
 
 /// Gives every 30 s slot exactly one label, so totals never double count:
@@ -54,6 +55,7 @@ enum TickBuilder {
             return i >= 0 && t - promptTimes[i] <= sticky ? prompts[i] : nil
         }
 
+        let timeline = ProfileTimeline(db: db)
         var rows: [TickRow] = []
         var lastProject: String?
         var lastProjectT = -Double.infinity
@@ -88,7 +90,7 @@ enum TickBuilder {
             if row == nil, let a = agent(at: td) {
                 row = TickRow(ts: Int64(t), project: a.project, mode: "background", app: "Claude", category: backgroundCategory)
             }
-            if let row, Double(t) >= start { rows.append(row) }
+            if var row, Double(t) >= start { row.profile = timeline.at(td); rows.append(row) }
             t += tick
         }
         return rows

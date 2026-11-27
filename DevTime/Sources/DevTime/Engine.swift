@@ -52,6 +52,17 @@ final class Engine: @unchecked Sendable {
 
     func processNow() { queue.async { self.process() } }
 
+    /// Starts tagging time with this profile ("" = no profile). Takes effect immediately.
+    func setProfile(_ name: String) {
+        queue.async {
+            guard let db = self.db else { return }
+            self.flush(db)
+            db.setActiveProfile(name)
+            db.setMeta("active_profile", name)
+            DispatchQueue.main.async { self.onUpdate?() }
+        }
+    }
+
     /// Writes any buffered samples; call before quitting.
     func shutdown() {
         queue.sync { if let db { self.flush(db) } }
@@ -67,8 +78,8 @@ final class Engine: @unchecked Sendable {
         guard !pending.isEmpty else { return }
         db.transaction {
             for s in pending {
-                db.exec("INSERT OR REPLACE INTO samples (ts, app, title, url, idle) VALUES (?, ?, ?, ?, ?)",
-                        [.int(Int64(s.ts)), .text(s.app), .text(s.title), .text(s.url), .double(s.idle)])
+                db.exec("INSERT OR REPLACE INTO samples (ts, app, title, url, idle, mic, call) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        [.int(Int64(s.ts)), .text(s.app), .text(s.title), .text(s.url), .double(s.idle), .int(s.mic ? 1 : 0), .text(s.call)])
             }
         }
     }
@@ -93,9 +104,9 @@ final class Engine: @unchecked Sendable {
             db.transaction {
                 for r in rows {
                     db.exec("""
-                        INSERT INTO ticks (ts, project, mode, app, category) VALUES (?, ?, ?, ?, ?)
+                        INSERT INTO ticks (ts, project, mode, app, category, profile) VALUES (?, ?, ?, ?, ?, ?)
                         ON CONFLICT(ts) DO NOTHING
-                        """, [.int(r.ts), .text(r.project), .text(r.mode), .text(r.app), .text(r.category)])
+                        """, [.int(r.ts), .text(r.project), .text(r.mode), .text(r.app), .text(r.category), .text(r.profile)])
                 }
             }
             db.setMeta("synced_until", String(end))

@@ -63,6 +63,8 @@ final class IconStore: ObservableObject {
         appPaths = map
     }
 
+    func hasApp(_ name: String) -> Bool { appPaths[name.lowercased()] != nil }
+
     func appIcon(_ name: String) -> NSImage {
         let key = name.lowercased()
         if let i = appImages[key] { return i }

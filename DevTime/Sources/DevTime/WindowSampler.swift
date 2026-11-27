@@ -9,6 +9,8 @@ struct Sample {
     var title: String
     var url: String
     var idle: Double
+    var mic = false
+    var call = ""
 }
 
 /// What you are looking at right now: front app, its window title (needs Accessibility access) and
@@ -89,6 +91,9 @@ enum WindowSampler {
                 if privateWindow.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)) != nil { title = ""; url = "" }
             }
         }
-        return Sample(ts: now, app: name, title: title, url: url, idle: idleSeconds())
+        var sample = Sample(ts: now, app: name, title: title, url: url, idle: idleSeconds())
+        sample.mic = MeetingRules.micActive()
+        if sample.mic { sample.call = MeetingRules.callService(frontApp: name, title: title, url: url) }
+        return sample
     }
 }

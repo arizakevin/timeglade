@@ -24,6 +24,7 @@ enum DevTimeMain {
         if args.contains("--test-rollup") { SelfTest.rollup(); exit(0) }
         if args.contains("--test-icons") { SelfTest.icons(); exit(0) }
         if args.contains("--test-github") { SelfTest.github(); exit(0) }
+        if args.contains("--test-meetings") { SelfTest.meetingRules(); exit(0) }
 
 
         // A bare dev binary (swift build output, not inside an .app) must never start as a second menu-bar instance.
@@ -118,6 +119,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         periodItem.submenu = periods
         menu.addItem(periodItem)
 
+        menu.addItem(.separator())
+        let profileMenu = NSMenu()
+        profileMenu.addItem(ClosureMenuItem("No profile", checked: store.activeProfile.isEmpty) { store.setActiveProfile("") })
+        for p in store.profiles {
+            profileMenu.addItem(ClosureMenuItem(p, checked: store.activeProfile == p) { store.setActiveProfile(p) })
+        }
+        profileMenu.addItem(.separator())
+        profileMenu.addItem(ClosureMenuItem("New Profile…") { if let n = ProfilePrompt.askName() { store.addProfile(n) } })
+        let profileItem = NSMenuItem(title: "Tracking as: \(store.activeProfile.isEmpty ? "no profile" : store.activeProfile)", action: nil, keyEquivalent: "")
+        profileItem.submenu = profileMenu
+        menu.addItem(profileItem)
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem(store.processing ? "Updating…" : "Update Now", enabled: !store.processing) { store.processNow() })
         if !store.health.accessibility {

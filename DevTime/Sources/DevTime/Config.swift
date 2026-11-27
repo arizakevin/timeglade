@@ -14,6 +14,29 @@ struct EngineConfig: Codable {
     var stickyMinutes: Int = 15
     var afkSeconds: Double = 180
     var projects: [ProjectRule] = []
+    /// Names of the profiles you can switch between ("Job", "Personal", ...).
+    var profiles: [String] = []
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = EngineConfig()
+        roots = try c.decodeIfPresent([String].self, forKey: .roots) ?? d.roots
+        ignore = try c.decodeIfPresent([String].self, forKey: .ignore) ?? d.ignore
+        toolApps = try c.decodeIfPresent([String].self, forKey: .toolApps) ?? d.toolApps
+        claudeApps = try c.decodeIfPresent([String].self, forKey: .claudeApps) ?? d.claudeApps
+        ignoreApps = try c.decodeIfPresent([String].self, forKey: .ignoreApps) ?? d.ignoreApps
+        stickyMinutes = try c.decodeIfPresent(Int.self, forKey: .stickyMinutes) ?? d.stickyMinutes
+        afkSeconds = try c.decodeIfPresent(Double.self, forKey: .afkSeconds) ?? d.afkSeconds
+        projects = try c.decodeIfPresent([ProjectRule].self, forKey: .projects) ?? []
+        profiles = try c.decodeIfPresent([String].self, forKey: .profiles) ?? []
+    }
+
+    func save() {
+        try? FileManager.default.createDirectory(at: AppPaths.dataDir, withIntermediateDirectories: true)
+        if let data = try? JSONEncoder.pretty.encode(self) { try? data.write(to: AppPaths.config) }
+    }
 
     static func load() -> EngineConfig {
         guard let data = try? Data(contentsOf: AppPaths.config),

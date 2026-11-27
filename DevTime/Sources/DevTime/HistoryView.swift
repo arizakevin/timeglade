@@ -6,6 +6,8 @@ struct HistoryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            ProfileBar(store: store).frame(maxWidth: 520)
+
             Picker("", selection: $store.period) {
                 ForEach(Period.allCases) { Text($0.title).tag($0) }
             }
@@ -16,7 +18,9 @@ struct HistoryView: View {
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
 
-            if store.lens == .github {
+            if store.lens == .meetings, let m = store.meetings {
+                ScrollView { MeetingsView(summary: m, big: 44, chartHeight: 200).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 8) }
+            } else if store.lens == .github {
                 ScrollView { GitHubView(store: store, compact: false).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 8) }
             } else if store.lens != .projects, let u = store.usage {
                 UsageHeader(usage: u, big: 44)

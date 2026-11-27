@@ -1,7 +1,8 @@
 import Foundation
 
-/// Turns raw window samples into a daily "where did the time go" table: per app, per site (browsers) and per page.
-/// Recomputed from samples for today and yesterday on every pass, so it is safe to run repeatedly.
+/// Turns raw window samples into a daily "where did the time go" table: per app, per site (browsers), per page,
+/// plus meetings, calendar and messaging, each split by the profile that was active. Recomputed from samples for
+/// today and yesterday on every pass, so it is safe to run repeatedly.
 enum Rollup {
     static let browsers: Set<String> = ["Zen", "Firefox", "Google Chrome", "Safari", "Arc", "Brave Browser", "Microsoft Edge",
                                         "Vivaldi", "Chromium", "Opera", "Orion"]
@@ -25,6 +26,16 @@ enum Rollup {
         for d in days { compute(db: db, config: config, dayStart: d) }
     }
 
+    private struct Totals {
+        var total = 0
+        var apps: [String: Int] = [:]
+        var sites: [String: Int] = [:]
+        var pages: [String: (title: String, n: Int)] = [:]
+        var meet: [String: Int] = [:]
+        var cal: [String: Int] = [:]
+        var msg: [String: Int] = [:]
+    }
+
     static func compute(db: Database, config: EngineConfig, dayStart: Date) {
         let cal = Calendar.current
         let dayEnd = cal.date(byAdding: .day, value: 1, to: dayStart)!
@@ -32,42 +43,64 @@ enum Rollup {
         f.dateFormat = "yyyy-MM-dd"
         let day = f.string(from: dayStart)
         let per = Int(Engine.sampleEvery)
+        let timeline = ProfileTimeline(db: db)
 
-        var apps: [String: Int] = [:]
-        var sites: [String: Int] = [:]
-        var pages: [String: (title: String, n: Int)] = [:]
-        var total = 0
-        let rows = db.query("SELECT app, title, url, COUNT(*) FROM samples WHERE ts >= ? AND ts < ? AND idle < ? GROUP BY app, title, url",
-                            [.int(Int64(dayStart.timeIntervalSince1970)), .int(Int64(dayEnd.timeIntervalSince1970)), .double(config.afkSeconds)],
-                            { ($0.text(0), $0.text(1), $0.text(2), Int($0.int(3)) * per) })
-        for (app, title, url, secs) in rows where !hidden.contains(app) && !config.ignoreApps.contains(app) {
-            total += secs
-            apps[app, default: 0] += secs
-            guard browsers.contains(app) else { continue }
-            let host = siteHost(url: url, title: title)
-            sites[host, default: 0] += secs
-            if !title.isEmpty {
-                let clean = cleanTitle(title)
-                let key = "\(host)|\(clean)"
-                pages[key, default: (clean, 0)].n += secs
+        var byProfile: [String: Totals] = [:]
+        let rows = db.query("SELECT ts, app, title, url, idle, call FROM samples WHERE ts >= ? AND ts < ?",
+                            [.int(Int64(dayStart.timeIntervalSince1970)), .int(Int64(dayEnd.timeIntervalSince1970))],
+                            { (Double($0.int(0)), $0.text(1), $0.text(2), $0.text(3), $0.double(4), $0.text(5)) })
+        for (ts, app, title, url, idle, call) in rows where !hidden.contains(app) && !config.ignoreApps.contains(app) {
+            let profile = timeline.at(ts)
+            var t = byProfile[profile] ?? Totals()
+            let atKeyboard = idle < config.afkSeconds
+            let cls = MeetingRules.classify(app: app, title: title, url: url)
+
+            // Meetings: a detected call counts even when you aren't typing; a meeting window counts only while you are active.
+            if !call.isEmpty { t.meet[call, default: 0] += per }
+            else if atKeyboard, let c = cls {
+                switch c.category {
+                case .meeting: t.meet[c.service, default: 0] += per
+                case .calendar: t.cal[c.service, default: 0] += per
+                case .messaging: t.msg[c.service, default: 0] += per
+                }
             }
+            if call.isEmpty == false, atKeyboard, let c = cls, c.category == .calendar { t.cal[c.service, default: 0] += per }
+
+            if atKeyboard {
+                t.total += per
+                t.apps[app, default: 0] += per
+                if browsers.contains(app) {
+                    let host = siteHost(url: url, title: title)
+                    t.sites[host, default: 0] += per
+                    if !title.isEmpty {
+                        let clean = cleanTitle(title)
+                        t.pages["\(host)|\(clean)", default: (clean, 0)].n += per
+                    }
+                }
+            }
+            byProfile[profile] = t
         }
 
         db.transaction {
             db.exec("DELETE FROM usage WHERE day = ?", [.text(day)])
-            func put(_ kind: String, _ key: String, _ label: String, _ secs: Int) {
-                db.exec("INSERT OR REPLACE INTO usage (day, kind, key, label, seconds) VALUES (?, ?, ?, ?, ?)",
-                        [.text(day), .text(kind), .text(key), .text(label), .int(Int64(secs))])
+            for (profile, t) in byProfile {
+                func put(_ kind: String, _ key: String, _ label: String, _ secs: Int) {
+                    db.exec("INSERT OR REPLACE INTO usage (day, profile, kind, key, label, seconds) VALUES (?, ?, ?, ?, ?, ?)",
+                            [.text(day), .text(profile), .text(kind), .text(key), .text(label), .int(Int64(secs))])
+                }
+                if t.total > 0 { put("total", "all", "All", t.total) }
+                for (k, v) in t.apps { put("app", k, k, v) }
+                for (k, v) in t.sites { put("site", k, k, v) }
+                for (k, v) in t.pages.sorted(by: { $0.value.n > $1.value.n }).prefix(300) { put("page", k, v.title, v.n) }
+                for (k, v) in t.meet { put("meet", k, k, v) }
+                for (k, v) in t.cal { put("cal", k, k, v) }
+                for (k, v) in t.msg { put("msg", k, k, v) }
             }
-            if total > 0 { put("total", "all", "All", total) }
-            for (k, v) in apps { put("app", k, k, v) }
-            for (k, v) in sites { put("site", k, k, v) }
-            for (k, v) in pages.sorted(by: { $0.value.n > $1.value.n }).prefix(300) { put("page", k, v.title, v.n) }
         }
     }
 
     /// Domain for a browser sample. Addresses come from the browser's address bar when macOS lets us read it;
-    /// otherwise we can only say the site is unknown.
+    /// otherwise the site is guessed from the window title.
     static func siteHost(url: String, title: String) -> String {
         guard !url.isEmpty else { return siteFromTitle(title) }
         guard let u = URL(string: url), let h = u.host?.lowercased(), !h.isEmpty else {

@@ -18,6 +18,11 @@ final class Store: ObservableObject {
     /// Details window, Pages view: nest pages under their site.
     @Published var groupPages = true
     @Published private(set) var usage: UsageSummary?
+    @Published private(set) var meetings: MeetingsSummary?
+    /// Profiles you can switch between, the one new time is tagged with ("" = none), and which one the views show.
+    @Published private(set) var profiles: [String] = EngineConfig.load().profiles
+    @Published private(set) var activeProfile = ""
+    @Published var filterProfile: String? = nil { didSet { refresh() } }
     @Published private(set) var summary: Summary?
     @Published private(set) var todayTotal: TimeInterval = 0
     @Published var health = Health()
@@ -53,10 +58,13 @@ final class Store: ObservableObject {
             return
         }
         databaseMissing = false
-        let loader = Loader(db: db)
-        summary = loader.summary(period)
-        usage = lens == .projects ? nil : loader.usage(period, lens: lens)
+        var loader = Loader(db: db)
         todayTotal = loader.todayTotal()
+        activeProfile = db.meta("active_profile") ?? ""
+        loader.profile = filterProfile
+        summary = loader.summary(period)
+        meetings = lens == .meetings ? loader.meetings(period) : nil
+        usage = [.projects, .github, .meetings].contains(lens) ? nil : loader.usage(period, lens: lens)
         health.lastProcessed = loader.lastSync()
     }
 
@@ -81,6 +89,33 @@ final class Store: ObservableObject {
             if case .ready(let snap) = result { githubCache[snap.period] = snap }
             if p == period { github = result }
         }
+    }
+
+    // MARK: profiles
+
+    func setActiveProfile(_ name: String) {
+        engine?.setProfile(name)
+        activeProfile = name
+    }
+
+    /// Creates a profile and starts tracking as it.
+    func addProfile(_ raw: String) {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !profiles.contains(name) else { return }
+        var cfg = EngineConfig.load()
+        cfg.profiles.append(name)
+        cfg.save()
+        profiles = cfg.profiles
+        setActiveProfile(name)
+    }
+
+    func deleteProfile(_ name: String) {
+        var cfg = EngineConfig.load()
+        cfg.profiles.removeAll { $0 == name }
+        cfg.save()
+        profiles = cfg.profiles
+        if activeProfile == name { setActiveProfile("") }
+        if filterProfile == name { filterProfile = nil }
     }
 
     func processNow() {

@@ -26,14 +26,31 @@ enum Period: String, CaseIterable, Identifiable {
 
 /// What the lists show: your projects (the dev lens) or everything you did on the computer.
 enum Lens: String, CaseIterable, Identifiable {
-    case projects, apps, sites, pages, github
+    case projects, apps, sites, pages, meetings, github
     var id: String { rawValue }
     var title: String {
-        switch self { case .projects: "Projects"; case .apps: "Apps"; case .sites: "Sites"; case .pages: "Pages"; case .github: "GitHub" }
+        switch self { case .projects: "Projects"; case .apps: "Apps"; case .sites: "Sites"; case .pages: "Pages"; case .meetings: "Meetings"; case .github: "GitHub" }
     }
     var usageKind: String? {
-        switch self { case .projects, .github: nil; case .apps: "app"; case .sites: "site"; case .pages: "page" }
+        switch self { case .projects, .github, .meetings: nil; case .apps: "app"; case .sites: "site"; case .pages: "page" }
     }
+}
+
+struct MeetingGroup: Identifiable {
+    var id: String { kind }
+    let kind: String            // meet / cal / msg
+    let title: String
+    let rows: [UsageRow]
+    var total: TimeInterval { rows.reduce(0) { $0 + $1.seconds } }
+}
+
+struct MeetingsSummary {
+    var period: Period
+    var interval: DateInterval
+    var groups: [MeetingGroup]
+    var points: [ChartPoint]
+    var bucketUnit: Calendar.Component
+    var meetingTotal: TimeInterval { groups.first { $0.kind == "meet" }?.total ?? 0 }
 }
 
 struct UsageRow: Identifiable {

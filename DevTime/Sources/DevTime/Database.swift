@@ -73,10 +73,30 @@ final class Database {
             CREATE TABLE IF NOT EXISTS claude_files (path TEXT PRIMARY KEY, offset INTEGER, span_session TEXT,
                 span_start REAL, span_end REAL, span_project TEXT)
             """,
-            "CREATE TABLE IF NOT EXISTS usage (day TEXT, kind TEXT, key TEXT, label TEXT, seconds INTEGER, PRIMARY KEY (day, kind, key))",
+            "CREATE TABLE IF NOT EXISTS profile_log (ts INTEGER PRIMARY KEY, profile TEXT)",
             "CREATE INDEX IF NOT EXISTS idx_spans_end ON spans (end)",
         ]
         for s in statements { exec(s) }
+        // Newer columns on older databases.
+        ensureColumn("ticks", "profile", "TEXT DEFAULT ''")
+        ensureColumn("samples", "mic", "INTEGER DEFAULT 0")
+        ensureColumn("samples", "call", "TEXT DEFAULT ''")
+        // The usage rollup gained a profile dimension: it is derived from samples, so rebuild it.
+        if !columns("usage").contains("profile") {
+            exec("DROP TABLE IF EXISTS usage")
+            exec("""
+                CREATE TABLE usage (day TEXT, profile TEXT, kind TEXT, key TEXT, label TEXT, seconds INTEGER,
+                                    PRIMARY KEY (day, profile, kind, key))
+                """)
+        }
+    }
+
+    func columns(_ table: String) -> [String] {
+        query("PRAGMA table_info(\(table))", [], { $0.text(1) })
+    }
+
+    func ensureColumn(_ table: String, _ column: String, _ ddl: String) {
+        if !columns(table).contains(column) { exec("ALTER TABLE \(table) ADD COLUMN \(column) \(ddl)") }
     }
 
     func meta(_ key: String) -> String? {

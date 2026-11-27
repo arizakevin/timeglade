@@ -12,6 +12,10 @@ struct TimeChart: View {
         points = summary.points; unit = summary.bucketUnit; period = summary.period; self.height = height
     }
 
+    init(meetings: MeetingsSummary, height: CGFloat = 96) {
+        points = meetings.points; unit = meetings.bucketUnit; period = meetings.period; self.height = height
+    }
+
     init(usage: UsageSummary, height: CGFloat = 96) {
         points = usage.points; unit = usage.bucketUnit; period = usage.period; self.height = height
     }
@@ -221,7 +225,7 @@ struct UsageList: View {
         case .apps: AppIconView(name: r.label, size: 20)
         case .sites: SiteIconView(label: r.label, size: 20)
         case .pages: SiteIconView(label: r.detail ?? r.label, size: 20)
-        case .projects, .github: ProjectIconView(name: r.label, size: 20)
+        case .projects, .github, .meetings: ProjectIconView(name: r.label, size: 20)
         }
     }
 

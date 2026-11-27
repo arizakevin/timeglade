@@ -30,6 +30,22 @@ enum SelfTest {
         }
     }
 
+    static func meetingRules() {
+        let cases: [(String, String, String)] = [
+            ("zoom.us", "Zoom Meeting", ""), ("zoom.us", "Zoom Workplace", ""), ("Microsoft Teams", "Standup | Microsoft Teams", ""),
+            ("Microsoft Teams", "Meeting with Ana | Microsoft Teams", ""), ("FaceTime", "", ""),
+            ("Zen", "Meet – abc-defg-hij", ""), ("Google Chrome", "Weekly sync", "https://meet.google.com/abc-defg-hij"),
+            ("Zen", "Calendar - Week of 23 November 2026 - Google Calendar", ""), ("Google Chrome", "x", "https://calendar.google.com/calendar/u/0/r"),
+            ("WhatsApp", "WhatsApp", ""), ("Zen", "(3) WhatsApp", ""), ("Slack", "Huddle with team", ""), ("Slack", "general", ""),
+            ("Xcode", "Vitals", ""), ("Zen", "YouTube", ""),
+        ]
+        for (app, title, url) in cases {
+            let c = MeetingRules.classify(app: app, title: title, url: url)
+            print("\(app.padding(toLength: 16, withPad: " ", startingAt: 0)) \(title.prefix(42).padding(toLength: 42, withPad: " ", startingAt: 0)) -> \(c.map { "\($0.category.rawValue): \($0.service)" } ?? "-")")
+        }
+        print("microphone in use right now: \(MeetingRules.micActive())")
+    }
+
     /// Fetches GitHub activity through gh and prints a summary for each period.
     static func github() {
         for period in [Period.day, .week, .month] {
@@ -81,6 +97,13 @@ enum SelfTest {
         for lens in [Lens.apps, .sites, .pages] {
             let u = loader.usage(.week, lens: lens)
             print("week \(lens.title): total \(Fmt.duration(u.total)), \(u.rows.count) rows, chart \(u.points.map { String(format: "%.1f", $0.hours) }.joined(separator: " "))")
+        }
+        let m = loader.meetings(.week)
+        print("week Meetings: " + m.groups.map { "\($0.title) \(Fmt.duration($0.total)) [" + $0.rows.map { "\($0.label) \(Fmt.duration($0.seconds))" }.joined(separator: ", ") + "]" }.joined(separator: " | "))
+        let profiles = db.query("SELECT DISTINCT profile FROM usage", [], { $0.text(0) })
+        for p in profiles {
+            var l = Loader(db: db); l.profile = p
+            print("profile '\(p)': apps total \(Fmt.duration(l.usage(.week, lens: .apps).total)), projects \(Fmt.duration(l.summary(.week).total))")
         }
         let rows = db.query("SELECT day, kind, key, label, seconds FROM usage ORDER BY day DESC, kind, seconds DESC", [],
                             { ($0.text(0), $0.text(1), $0.text(2), $0.text(3), Int($0.int(4))) })

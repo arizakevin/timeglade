@@ -6,7 +6,9 @@ struct PopoverView: View {
     var interactive = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
+            ProfileBar(store: store)
+
             Picker("", selection: $store.period) {
                 ForEach(Period.allCases.filter { $0 != .all }) { Text($0.title).tag($0) }
             }
@@ -22,6 +24,10 @@ struct PopoverView: View {
 
             if store.databaseMissing {
                 missing
+            } else if store.lens == .meetings, let m = store.meetings {
+                ScrollView { MeetingsView(summary: m).frame(maxWidth: .infinity, alignment: .leading) }
+                    .scrollIndicators(.never)
+                    .frame(maxHeight: .infinity, alignment: .top)
             } else if store.lens == .github {
                 ScrollView { GitHubView(store: store, compact: true).frame(maxWidth: .infinity, alignment: .leading) }
                     .scrollIndicators(.never)

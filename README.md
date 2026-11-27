@@ -24,6 +24,15 @@ The **GitHub** view shows your activity (commits, pull requests opened and merge
 contribution heatmap, recent commits) through the GitHub CLI you are already signed in with (`gh auth login`).
 DevTime never sees or stores a token.
 
+**Meetings** shows time in calls and meetings (Zoom, Microsoft Teams, Google Meet, FaceTime, Webex, Slack huddles),
+in the calendar (Google Calendar page or app, Apple Calendar) and in messaging (WhatsApp, Telegram, Slack, ...).
+A call is detected when the microphone is in use during a meeting window or while Zoom's meeting helper / FaceTime is running
+(reading the microphone state needs no permission); meeting, calendar and messaging windows otherwise count while you're at the keyboard.
+
+**Profiles** tag your time: pick the profile you're working under ("Tracking as", in the popover or the right-click menu) and
+filter every view by profile ("All profiles" / a profile / "No profile"). Time is tagged when it is recorded, from a log of
+when you switched, so switching is instant and earlier time keeps its profile. Claude's background "agent time" isn't profile-tagged.
+
 Each 30 s slot gets exactly one label, so totals never double count:
 
 1. You're at the keyboard (input in the last 3 min) and the front window names a project (title or URL), or it's a
