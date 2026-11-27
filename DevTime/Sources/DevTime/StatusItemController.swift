@@ -10,6 +10,18 @@ private final class MenuPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { close() }
 }
 
+/// A dark wash over the blur in dark mode (menus and panels from other apps are darker than the bare material); nothing in light mode.
+private final class TintView: NSView {
+    override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true }
+    required init?(coder: NSCoder) { fatalError("not used") }
+    override func viewDidChangeEffectiveAppearance() { needsDisplay = true }
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        layer?.backgroundColor = dark ? NSColor.black.withAlphaComponent(0.28).cgColor : NSColor.clear.cgColor
+    }
+}
+
 /// A menu-bar item that opens a panel on left-click and a regular menu on right-click (or ctrl-click).
 @MainActor
 final class StatusItemController: NSObject {
@@ -53,6 +65,9 @@ final class StatusItemController: NSObject {
         blur.layer?.masksToBounds = true
         blur.layer?.borderWidth = 0.5
         blur.layer?.borderColor = NSColor.separatorColor.cgColor
+        let tint = TintView(frame: blur.bounds)
+        tint.autoresizingMask = [.width, .height]
+        blur.addSubview(tint)
         let hosting = NSHostingView(rootView: content)
         hosting.sizingOptions = []                 // the panel's size decides, not the SwiftUI ideal size
         hosting.frame = blur.bounds
