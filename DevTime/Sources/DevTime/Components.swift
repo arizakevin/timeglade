@@ -325,3 +325,68 @@ struct UsageList: View {
         : "No browser time recorded in this period yet. Allow window titles and use a browser for a while."
     }
 }
+
+// MARK: header controls
+
+extension Lens {
+    var symbol: String {
+        switch self {
+        case .projects: "folder"
+        case .apps: "square.grid.2x2"
+        case .sites: "globe"
+        case .pages: "doc.text"
+        case .meetings: "video"
+        case .github: "chevron.left.forwardslash.chevron.right"
+        }
+    }
+}
+
+/// Tabs as an icon over a label, the way system toolbars do it. The selected one gets a soft highlight, no heavy segment chrome.
+struct LensBar: View {
+    @Binding var selection: Lens
+    let lenses: [Lens]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(lenses) { lens in
+                let on = lens == selection
+                Button { selection = lens } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: lens.symbol).font(.system(size: 14, weight: .regular)).frame(height: 16)
+                        Text(lens.title).font(.system(size: 10, weight: on ? .semibold : .regular)).lineLimit(1)
+                    }
+                    .foregroundStyle(on ? Color.primary : Color.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(on ? Color.primary.opacity(0.1) : .clear))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+/// Day / Week / Month / Year as quiet text with a soft highlight on the current one.
+struct PeriodBar: View {
+    @Binding var selection: Period
+    let periods: [Period]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(periods) { p in
+                let on = p == selection
+                Button { selection = p } label: {
+                    Text(p.title)
+                        .font(.system(size: 12, weight: on ? .semibold : .regular))
+                        .foregroundStyle(on ? Color.primary : Color.secondary)
+                        .padding(.horizontal, 10).padding(.vertical, 3)
+                        .background(Capsule().fill(on ? Color.primary.opacity(0.1) : .clear))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}

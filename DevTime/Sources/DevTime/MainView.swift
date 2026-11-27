@@ -22,18 +22,9 @@ struct MainView: View {
                 }
             }
 
-            Picker("", selection: $store.period) {
-                ForEach(Period.allCases.filter { windowed || $0 != .all }) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-
-            Picker("", selection: $store.lens) {
-                ForEach(store.visibleLenses.filter { windowed || $0 != .pages }) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(windowed ? .regular : .small)
+            LensBar(selection: $store.lens, lenses: store.visibleLenses.filter { windowed || $0 != .pages })
+            Divider().opacity(0.5)
+            PeriodBar(selection: $store.period, periods: Period.allCases.filter { windowed || $0 != .all })
 
             if store.databaseMissing {
                 missing
