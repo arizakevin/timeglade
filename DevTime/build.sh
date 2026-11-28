@@ -52,6 +52,9 @@ if [[ "${1:-}" == "--install" ]]; then
   pkill -9 -x DevTime 2>/dev/null || true
   rm -rf /Applications/DevTime.app
   ditto "$APP" /Applications/DevTime.app
+  # Drop the build copy so Spotlight, Launch Services and Login Items only see the installed one.
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" >/dev/null 2>&1 || true
+  rm -rf "$APP"
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/DevTime.app >/dev/null 2>&1 || true
   open /Applications/DevTime.app
   sleep 2
