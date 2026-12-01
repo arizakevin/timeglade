@@ -173,9 +173,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.title = "DevTime"
             w.isReleasedWhenClosed = false
             w.delegate = self
-            w.center()
+            // Restore where the user left it; the first time, center on the screen they are working on.
+            if !w.setFrameUsingName("DevTimeWindow") { WindowPlacement.center(w) }
+            w.setFrameAutosaveName("DevTimeWindow")
             historyWindow = w
         }
+        if let historyWindow { WindowPlacement.keepOnScreen(historyWindow) }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         historyWindow?.makeKeyAndOrderFront(nil)

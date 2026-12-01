@@ -321,12 +321,9 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
             window.delegate = self
             self.window = window
         }
-        // Size first, then center on the screen with the pointer; SwiftUI sizes the window lazily.
+        // Size first (SwiftUI sizes the window lazily), then center on the screen with the pointer.
         window?.setContentSize(NSSize(width: 640, height: 560))
-        if let window, let screen = NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }) ?? NSScreen.main {
-            let area = screen.visibleFrame
-            window.setFrameOrigin(NSPoint(x: area.midX - window.frame.width / 2, y: area.midY - window.frame.height / 2))
-        }
+        if let window { WindowPlacement.center(window) }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)

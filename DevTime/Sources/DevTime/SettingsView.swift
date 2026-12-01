@@ -263,12 +263,13 @@ final class SettingsWindowController {
             window.title = "DevTime Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
-            window.center()
             NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { DispatchQueue.main.async { self?.onVisibilityChange() } }
             }
             self.window = window
         }
+        // Every time: on the screen the user is working on, even if Settings was already open elsewhere.
+        if let window { WindowPlacement.center(window) }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
