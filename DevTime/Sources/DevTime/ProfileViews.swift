@@ -23,8 +23,9 @@ enum ProfilePrompt {
         let alert = NSAlert()
         alert.messageText = "Delete the profile \u{201C}\(name)\u{201D}?"
         alert.informativeText = "Time already recorded under it is kept and still shows when all profiles are shown."
-        alert.addButton(withTitle: "Delete")
-        alert.addButton(withTitle: "Cancel")
+        // Return cancels: a delete never runs on Return.
+        alert.addButton(withTitle: "Delete").keyEquivalent = ""
+        alert.addButton(withTitle: "Cancel").keyEquivalent = "\r"
         alert.alertStyle = .warning
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn

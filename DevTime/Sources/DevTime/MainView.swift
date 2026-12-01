@@ -6,8 +6,8 @@ struct MainView: View {
     @ObservedObject var store: Store
     var windowed = false
     var onPopOut: () -> Void = {}
+    var onSettings: () -> Void = {}
     var interactive = true
-    @State private var showSettings = false
 
     private var chartHeight: CGFloat { windowed ? 170 : 96 }
     private var big: CGFloat { windowed ? 40 : 30 }
@@ -134,11 +134,7 @@ struct MainView: View {
             if interactive {
                 HStack(spacing: 8) {
                     if windowed {
-                        Button { showSettings.toggle() } label: { Label("Tabs", systemImage: showSettings ? "gearshape.fill" : "gearshape") }
-                            // A popover over the button instead of a panel in the layout: it can never push the buttons off screen.
-                            .popover(isPresented: $showSettings, arrowEdge: .bottom) {
-                                TabSettingsView(store: store).frame(width: 400).padding(4)
-                            }
+                        Button(action: onSettings) { Label("Settings", systemImage: "gearshape") }
                     } else {
                         Button(action: onPopOut) { Label("Window", systemImage: "macwindow") }
                     }
@@ -146,18 +142,8 @@ struct MainView: View {
                     GlobalShortcutHint()
                     Spacer(minLength: 6)
                     Menu {
-                        Button(store.processing ? "Updating…" : "Update now") { store.processNow() }.disabled(store.processing)
-                        Divider()
-                        Menu("Tabs") {
-                            ForEach(Lens.allCases) { lens in
-                                Toggle(lens.title, isOn: Binding(get: { store.isVisible(lens) }, set: { store.setVisible(lens, $0) }))
-                            }
-                        }
-                        Toggle("Launch at login", isOn: Binding(get: { store.launchAtLogin },
-                                                               set: { store.setLaunchAtLogin($0) }))
-                        if !store.health.accessibility {
-                            Button("Allow window titles…") { store.grantAccessibility() }
-                        }
+                        Button(store.processing ? "Updating…" : "Update Now") { store.processNow() }.disabled(store.processing)
+                        Button("Settings…", action: onSettings).keyboardShortcut(",", modifiers: .command)
                         Divider()
                         Button("Quit DevTime") { NSApplication.shared.terminate(nil) }
                     } label: { Image(systemName: "ellipsis.circle") }

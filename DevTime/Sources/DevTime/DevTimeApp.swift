@@ -32,10 +32,16 @@ enum DevTimeMain {
             print("This is not running from an app bundle. Use build.sh --install, or one of the --test-* / --snapshot flags.")
             exit(2)
         }
-        // Only one copy of the installed app: if another is already running, show it and quit this one.
+        // Only one copy of the installed app: if another is already running, hand over to it (it shows its window,
+        // as for any manual launch) and quit this one.
         let me = ProcessInfo.processInfo.processIdentifier
-        if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier!).first(where: { $0.processIdentifier != me }) {
-            other.activate()
+        if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier!)
+            .first(where: { $0.processIdentifier != me && !$0.isTerminated }) {
+            let reopen = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEReopenApplication),
+                                                targetDescriptor: NSAppleEventDescriptor(processIdentifier: other.processIdentifier),
+                                                returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+            _ = try? reopen.sendEvent(options: [.noReply], timeout: 2)
+            Log.app.notice("Another DevTime (pid \(other.processIdentifier)) is running; handed over and quit")
             exit(0)
         }
 
@@ -49,12 +55,13 @@ enum DevTimeMain {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var engine: Engine?
     private var store: Store?
     private var controller: StatusItemController?
     private var historyWindow: NSWindow?
     private var shortcuts: ShortcutCenter?
+    private var settings: SettingsWindowController?
     private var bag = Set<AnyCancellable>()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -62,6 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let launchedAtLogin = Self.wasLaunchedAsLoginItem()
+        Log.app.notice("DevTime launched \(launchedAtLogin ? "at login" : "by hand", privacy: .public)")
         let engine = Engine()
         let store = Store(engine: engine)
         self.engine = engine
@@ -71,15 +80,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let controller = StatusItemController(
             symbol: "timer", title: " " + store.todayText, size: NSSize(width: 380, height: 580),
-            content: MainView(store: store, onPopOut: { [weak self] in self?.openWindow() }),
+            content: MainView(store: store, onPopOut: { [weak self] in self?.openWindow() },
+                              onSettings: { [weak self] in self?.openSettings() }),
             makeMenu: { [weak self] in self?.buildMenu() ?? NSMenu() })
         controller.onWillShow = { store.refresh() }
         self.controller = controller
-        // Developer check: DEVTIME_DEBUG_OPEN=<tab> opens the window on that tab at launch (used to measure CPU per tab).
-        if let name = ProcessInfo.processInfo.environment["DEVTIME_DEBUG_OPEN"], let lens = Lens(rawValue: name) {
-            store.lens = lens
-            DispatchQueue.main.async { [weak self] in self?.openWindow() }
-        }
+
         // Global shortcuts (⌃⌥⌘T panel, ⌃⌥⇧⌘T window by default; editable in Settings).
         let shortcuts = ShortcutCenter(actions: [
             .panel: { [weak controller] in controller?.togglePopover() },
@@ -87,37 +93,135 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ])
         shortcuts.apply()
         self.shortcuts = shortcuts
+
+        let settings = SettingsWindowController { [weak self, weak controller] in
+            SettingsView(store: store, shortcuts: shortcuts,
+                         openSetup: { self?.openSetup() },
+                         statusItemVisible: { controller?.isStatusItemVisible ?? false })
+        }
+        settings.onVisibilityChange = { [weak self] in self?.updateActivationPolicy() }
+        self.settings = settings
+
+        installMainMenu()
+
         store.$todayTotal.receive(on: RunLoop.main).sink { [weak controller, weak store] _ in
             controller?.setTitle(store?.todayText ?? "")
         }.store(in: &bag)
+
+        // Developer check: DEVTIME_DEBUG_OPEN=<tab> opens the window on that tab at launch (used to measure CPU per tab).
+        if let name = ProcessInfo.processInfo.environment["DEVTIME_DEBUG_OPEN"], let lens = Lens(rawValue: name) {
+            store.lens = lens
+            DispatchQueue.main.async { [weak self] in self?.openWindow() }
+        } else if !launchedAtLogin {
+            // Opened by hand (Finder, Spotlight): show a window, since the menu-bar icon can hide behind the notch.
+            // At login stay quiet in the menu bar.
+            DispatchQueue.main.async { [weak self] in self?.showMainOrSetup() }
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) { engine?.shutdown() }
 
-    /// Opening DevTime again (Spotlight, Finder, Dock) just shows the popover.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Opening DevTime again (Finder, Spotlight, Dock icon) shows the window, or setup if it never ran.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        controller?.showPopover()
+        showMainOrSetup()
         return false
     }
 
+    private func showMainOrSetup() {
+        openWindow()
+    }
+
+    private func openSetup() {}
+
+    private static func wasLaunchedAsLoginItem() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
+        return event.eventID == kAEOpenApplication
+            && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
+    @objc func openSettings() {
+        controller?.closePopover()
+        settings?.show()
+    }
+
     /// The same view as the popover, in a resizable window.
-    private func openWindow() {
+    @objc func openWindow() {
         guard let store else { return }
         controller?.closePopover()
         if historyWindow == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 760),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.contentView = glassBacked(MainView(store: store, windowed: true), size: NSSize(width: 760, height: 760), radius: 0)
+            w.contentView = glassBacked(MainView(store: store, windowed: true, onSettings: { [weak self] in self?.openSettings() }),
+                                        size: NSSize(width: 760, height: 760), radius: 0)
             w.titlebarAppearsTransparent = true
             w.isOpaque = false
             w.backgroundColor = .clear
             w.title = "DevTime"
             w.isReleasedWhenClosed = false
+            w.delegate = self
             w.center()
             historyWindow = w
         }
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         historyWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        // The window is still on screen during this call.
+        DispatchQueue.main.async { [weak self] in self?.updateActivationPolicy() }
+    }
+
+    /// Dock icon and menu bar only while one of DevTime's windows is open; otherwise a menu-bar-only app.
+    func updateActivationPolicy() {
+        let anyWindow = (historyWindow?.isVisible ?? false) || (settings?.isVisible ?? false)
+        NSApp.setActivationPolicy(anyWindow ? .regular : .accessory)
+    }
+
+    /// The menu bar shows only while a window is open, but the menu always supplies ⌘, ⌘W, ⌘Q and editing keys.
+    private func installMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide DevTime", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit DevTime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let appItem = NSMenuItem()
+        appItem.submenu = appMenu
+        mainMenu.addItem(appItem)
+
+        let fileMenu = NSMenu(title: "File")
+        fileMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let fileItem = NSMenuItem()
+        fileItem.submenu = fileMenu
+        mainMenu.addItem(fileItem)
+
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z").keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editItem = NSMenuItem()
+        editItem.submenu = editMenu
+        mainMenu.addItem(editItem)
+
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(.separator())
+        windowMenu.addItem(withTitle: "DevTime", action: #selector(openWindow), keyEquivalent: "0").target = self
+        let windowItem = NSMenuItem()
+        windowItem.submenu = windowMenu
+        mainMenu.addItem(windowItem)
+        NSApp.windowsMenu = windowMenu
+
+        NSApp.mainMenu = mainMenu
     }
 
     /// Right-click menu on the menu-bar icon.
@@ -139,14 +243,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let periodItem = NSMenuItem(title: "Show Period", action: nil, keyEquivalent: "")
         periodItem.submenu = periods
         menu.addItem(periodItem)
-
-        let tabsMenu = NSMenu()
-        for lens in Lens.allCases {
-            tabsMenu.addItem(ClosureMenuItem(lens.title, checked: store.isVisible(lens)) { store.setVisible(lens, !store.isVisible(lens)) })
-        }
-        let tabsItem = NSMenuItem(title: "Tabs", action: nil, keyEquivalent: "")
-        tabsItem.submenu = tabsMenu
-        menu.addItem(tabsItem)
         menu.addItem(.separator())
         let profileMenu = NSMenu()
         profileMenu.addItem(ClosureMenuItem("No profile", checked: store.activeProfile.isEmpty) { store.setActiveProfile("") })
@@ -160,11 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(profileItem)
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem(store.processing ? "Updating…" : "Update Now", enabled: !store.processing) { store.processNow() })
-        if !store.health.accessibility {
-            menu.addItem(ClosureMenuItem("Allow Window Titles…") { store.grantAccessibility() })
-        }
-        menu.addItem(ClosureMenuItem("Launch at Login", checked: store.launchAtLogin) { store.setLaunchAtLogin(!store.launchAtLogin) })
-        menu.addItem(ClosureMenuItem("Show Data Folder") { NSWorkspace.shared.activateFileViewerSelecting([AppPaths.dataDir]) })
+        menu.addItem(ClosureMenuItem("Settings…", key: ",") { [weak self] in self?.openSettings() })
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem("Quit DevTime", key: "q") { NSApp.terminate(nil) })
         return menu
