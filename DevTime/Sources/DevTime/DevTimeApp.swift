@@ -62,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var historyWindow: NSWindow?
     private var shortcuts: ShortcutCenter?
     private var settings: SettingsWindowController?
+    private var setup: SetupWindowController?
     private var bag = Set<AnyCancellable>()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -102,6 +103,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settings.onVisibilityChange = { [weak self] in self?.updateActivationPolicy() }
         self.settings = settings
 
+        let setup = SetupWindowController(store: store, openWindow: { [weak self] in self?.openWindow() })
+        setup.statusItemVisible = { [weak controller] in controller?.isStatusItemVisible ?? false }
+        setup.onClose = { [weak self] in self?.updateActivationPolicy() }
+        self.setup = setup
+
         installMainMenu()
 
         store.$todayTotal.receive(on: RunLoop.main).sink { [weak controller, weak store] _ in
@@ -130,10 +136,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func showMainOrSetup() {
-        openWindow()
+        if SetupModel.isCompleted { openWindow() } else { setup?.show() }
     }
 
-    private func openSetup() {}
+    /// Run Setup Again: clear the screen of DevTime's other windows first, so setup stands alone.
+    private func openSetup() {
+        controller?.closePopover()
+        settings?.close()
+        historyWindow?.close()
+        setup?.show()
+    }
 
     private static func wasLaunchedAsLoginItem() -> Bool {
         guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
@@ -176,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// Dock icon and menu bar only while one of DevTime's windows is open; otherwise a menu-bar-only app.
     func updateActivationPolicy() {
-        let anyWindow = (historyWindow?.isVisible ?? false) || (settings?.isVisible ?? false)
+        let anyWindow = (historyWindow?.isVisible ?? false) || (settings?.isVisible ?? false) || (setup?.isVisible ?? false)
         NSApp.setActivationPolicy(anyWindow ? .regular : .accessory)
     }
 
