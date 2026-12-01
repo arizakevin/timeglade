@@ -131,8 +131,9 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // The form scrolls inside a window that fits the screen; the window controller sets its height.
         .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 320, maxHeight: .infinity)
         // Re-check while Settings is open, so changes made in System Settings show up on their own.
         .task {
             while !Task.isCancelled {
@@ -259,9 +260,13 @@ final class SettingsWindowController {
 
     func show() {
         if window == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: makeView()))
+            let hosting = NSHostingController(rootView: makeView())
+            hosting.sizingOptions = []          // the window decides the height, not the (long) form
+            let window = NSWindow(contentViewController: hosting)
             window.title = "DevTime Settings"
-            window.styleMask = [.titled, .closable]
+            window.styleMask = [.titled, .closable, .resizable]
+            window.contentMinSize = NSSize(width: 480, height: 320)
+            window.contentMaxSize = NSSize(width: 480, height: 10_000)
             window.isReleasedWhenClosed = false
             NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { DispatchQueue.main.async { self?.onVisibilityChange() } }
@@ -269,7 +274,12 @@ final class SettingsWindowController {
             self.window = window
         }
         // Every time: on the screen the user is working on, even if Settings was already open elsewhere.
-        if let window { WindowPlacement.center(window) }
+        if let window {
+            // 680 pt tall, or less on a small screen, so the whole window (title bar included) is on screen.
+            let free = WindowPlacement.pointerScreen?.visibleFrame.height ?? 800
+            window.setContentSize(NSSize(width: 480, height: min(680, free - 80)))
+            WindowPlacement.center(window)
+        }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
