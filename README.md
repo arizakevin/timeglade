@@ -61,10 +61,18 @@ DevTime/build.sh --install --no-open   # same, without starting it (then open it
 
 Logs: `/usr/bin/log show --last 1h --style compact --predicate 'subsystem == "local.devtime.app"'`
 
-Turn on "Launch at login" from the app's ⋯ menu.
-**Allow window titles:** the first time, click "Allow…" in the popover and enable DevTime under
-System Settings → Privacy & Security → Accessibility. Without it time is matched by app only.
+The first time you open DevTime by hand, a short setup window explains what it tracks, lets you turn tabs off,
+and checks the permissions live: **Window titles** (enable DevTime under System Settings → Privacy & Security →
+Accessibility; without it time is matched by app only), the menu-bar icon, and Launch at login.
 The build signs with your Apple Development identity, so the permission survives rebuilds.
+
+Opening DevTime by hand (Finder, Spotlight) shows its window; a launch at login stays in the menu bar.
+
+**Settings** (⌘, or the gear / ⋯ / right-click menus): Launch at login, window-title permission, Run Setup Again…,
+keyboard shortcuts, tabs, profiles, live status (window sampling, last update, Claude logs, GitHub) and the data folder.
+
+**Shortcuts from any app:** ⌃⌥⌘T opens or closes the menu-bar panel, ⌃⌥⇧⌘T opens the window. Each can be
+changed or turned off in Settings, which also warns when another app already uses the combination.
 
 ## Where things live
 
