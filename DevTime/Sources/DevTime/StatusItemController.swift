@@ -106,6 +106,14 @@ final class StatusItemController: NSObject {
     func setTitle(_ text: String) { statusItem.button?.title = text.isEmpty ? "" : " " + text }
     var isShown: Bool { panel.isVisible }
 
+    /// Whether the menu-bar icon is actually on screen (macOS can hide it behind the notch or in Menu Bar settings).
+    var isStatusItemVisible: Bool {
+        guard let window = statusItem.button?.window else { return false }
+        return window.occlusionState.contains(.visible)
+    }
+
+    func togglePopover() { panel.isVisible ? closePopover() : showPopover() }
+
     @objc private func clicked(_ sender: NSStatusBarButton) {
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {

@@ -54,7 +54,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var store: Store?
     private var controller: StatusItemController?
     private var historyWindow: NSWindow?
+    private var shortcuts: ShortcutCenter?
     private var bag = Set<AnyCancellable>()
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        GlobalShortcut.registerDefaults()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let engine = Engine()
@@ -75,6 +80,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.lens = lens
             DispatchQueue.main.async { [weak self] in self?.openWindow() }
         }
+        // Global shortcuts (⌃⌥⌘T panel, ⌃⌥⇧⌘T window by default; editable in Settings).
+        let shortcuts = ShortcutCenter(actions: [
+            .panel: { [weak controller] in controller?.togglePopover() },
+            .window: { [weak self] in self?.openWindow() },
+        ])
+        shortcuts.apply()
+        self.shortcuts = shortcuts
         store.$todayTotal.receive(on: RunLoop.main).sink { [weak controller, weak store] _ in
             controller?.setTitle(store?.todayText ?? "")
         }.store(in: &bag)

@@ -142,7 +142,9 @@ struct MainView: View {
                     } else {
                         Button(action: onPopOut) { Label("Window", systemImage: "macwindow") }
                     }
-                    Spacer()
+                    Spacer(minLength: 6)
+                    GlobalShortcutHint()
+                    Spacer(minLength: 6)
                     Menu {
                         Button(store.processing ? "Updating…" : "Update now") { store.processNow() }.disabled(store.processing)
                         Divider()
