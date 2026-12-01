@@ -1,5 +1,7 @@
 #!/bin/zsh
-# Builds DevTime.app (ad-hoc signed). Use --install to copy it to /Applications and start it.
+# Builds DevTime.app. Use --install to copy it to /Applications and start it.
+# Add --no-open to install without starting it (agents use this: an app started from an agent's shell can get its
+# menu-bar icon blocked by Control Center; open it from Finder instead).
 set -euo pipefail
 cd "$(dirname "$0")"
 APP=build/DevTime.app
@@ -42,7 +44,15 @@ else
 fi
 echo "Built $APP"
 
-if [[ "${1:-}" == "--install" ]]; then
+INSTALL=0; OPEN=1
+for arg in "$@"; do
+  case "$arg" in
+    --install) INSTALL=1 ;;
+    --no-open) OPEN=0 ;;
+  esac
+done
+
+if [[ "$INSTALL" == "1" ]]; then
   # Remove every older copy first so two instances (and two permission entries) never coexist:
   # the installed app, a build-folder copy and any bare dev binary left running by a test.
   pkill -x DevTime 2>/dev/null || true
@@ -56,10 +66,14 @@ if [[ "${1:-}" == "--install" ]]; then
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" >/dev/null 2>&1 || true
   rm -rf "$APP"
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/DevTime.app >/dev/null 2>&1 || true
-  open /Applications/DevTime.app
-  sleep 2
-  echo "Installed /Applications/DevTime.app; running: $(pgrep -x DevTime | tr '\n' ' ')"
-  [[ "$(pgrep -x DevTime | wc -l | tr -d ' ')" == "1" ]] || echo "WARNING: expected exactly one DevTime process"
+  if [[ "$OPEN" == "1" ]]; then
+    open /Applications/DevTime.app
+    sleep 2
+    echo "Installed /Applications/DevTime.app; running: $(pgrep -x DevTime | tr '\n' ' ')"
+    [[ "$(pgrep -x DevTime | wc -l | tr -d ' ')" == "1" ]] || echo "WARNING: expected exactly one DevTime process"
+  else
+    echo "Installed /Applications/DevTime.app (not started; open it from Finder)"
+  fi
   if [[ "${SIGNED_ADHOC:-0}" == "1" ]]; then
     echo "NOTE: signed ad-hoc, so macOS may ask for permissions again. In System Settings, remove any duplicate DevTime entries."
   fi

@@ -56,7 +56,10 @@ Each 30 s slot gets exactly one label, so totals never double count:
 ```bash
 DevTime/build.sh --install     # builds, makes the icon, signs, installs to /Applications and starts it
                                # (first stops every older copy so two instances never coexist)
+DevTime/build.sh --install --no-open   # same, without starting it (then open it from Finder)
 ```
+
+Logs: `/usr/bin/log show --last 1h --style compact --predicate 'subsystem == "local.devtime.app"'`
 
 Turn on "Launch at login" from the app's ⋯ menu.
 **Allow window titles:** the first time, click "Allow…" in the popover and enable DevTime under

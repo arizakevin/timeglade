@@ -109,7 +109,9 @@ final class Store: ObservableObject {
 
     /// Reloads the numbers in the background; the interface keeps showing the previous ones until the new ones are ready.
     func refresh() {
-        health.accessibility = WindowSampler.accessibilityTrusted
+        let trusted = WindowSampler.accessibilityTrusted
+        if trusted != health.accessibility { Log.app.notice("Accessibility access: \(trusted ? "granted" : "not granted", privacy: .public)") }
+        health.accessibility = trusted
         health.lastSample = engine?.lastSampleAt
         refreshToken += 1
         let token = refreshToken
@@ -193,8 +195,9 @@ final class Store: ObservableObject {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            NSLog("DevTime: launch at login failed: \(error.localizedDescription)")
+            Log.app.error("Launch at login failed: \(error.localizedDescription, privacy: .public)")
         }
         launchAtLogin = (SMAppService.mainApp.status == .enabled)
+        Log.app.notice("Launch at login is now \(self.launchAtLogin ? "on" : "off", privacy: .public)")
     }
 }

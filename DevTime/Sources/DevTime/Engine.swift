@@ -36,6 +36,8 @@ final class Engine: @unchecked Sendable {
             let d = Database(path: AppPaths.database, readOnly: false)
             d?.createSchema()
             self.db = d
+            if d == nil { Log.engine.error("Could not open \(AppPaths.database, privacy: .public)") }
+            else { Log.engine.notice("Engine started; database \(AppPaths.database, privacy: .public)") }
             self.process()
         }
         // Window sampling (accessibility calls, address-bar search, audio state) can take a moment, so it runs on its
@@ -54,6 +56,7 @@ final class Engine: @unchecked Sendable {
     func applyConfig() {
         let cfg = EngineConfig.load()
         let f = cfg.features
+        Log.engine.notice("Hidden tabs: \(cfg.hiddenLenses.joined(separator: ", "), privacy: .public)")
         lock.lock(); features = f; lock.unlock()
         WindowSampler.readsBrowserAddress = f.browserAddress
         WindowSampler.detectsCalls = f.calls
@@ -109,6 +112,7 @@ final class Engine: @unchecked Sendable {
 
     private func process() {
         guard let db else { return }
+        let began = Date()
         flush(db)
 
         if Date().timeIntervalSince(lastResolverRefresh) > 10 * 60 {     // pick up new project folders
@@ -158,6 +162,8 @@ final class Engine: @unchecked Sendable {
         db.exec("DELETE FROM samples WHERE ts < ?", [.int(Int64(now) - 30 * 86400)])
         db.exec("DELETE FROM prompts WHERE ts < ?", [.double(now - 400 * 86400)])
 
+        let took = Date().timeIntervalSince(began)
+        if took > 10 { Log.engine.notice("Slow processing pass: \(took, format: .fixed(precision: 1)) s") }
         DispatchQueue.main.async { self.onUpdate?() }
     }
 }
