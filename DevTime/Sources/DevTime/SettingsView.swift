@@ -47,6 +47,16 @@ struct SettingsView: View {
                         Text("macOS is hiding DevTime's icon. Allow it in Menu Bar settings, or use the shortcut below.")
                     }
                 }
+                Picker(selection: $store.periodMode) {
+                    Text("Calendar").tag(PeriodMode.calendar)
+                    Text("Rolling").tag(PeriodMode.rolling)
+                } label: {
+                    Text("Periods")
+                    Text(store.periodMode == .calendar
+                         ? "Week, Month and Year are this week, this month and this year. Compared with the same part of the previous one."
+                         : "Week, Month and Year are the last 7 days, 30 days and 12 months, today included. Compared with the previous 7 days, 30 days or 12 months.")
+                }
+                .pickerStyle(.segmented)
                 Button("Run Setup Again…", action: openSetup)
             }
 

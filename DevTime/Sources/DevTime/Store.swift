@@ -13,8 +13,19 @@ struct Health: Equatable {
 final class Store: ObservableObject {
     @Published var period: Period = .week { didSet { refresh(); if lens == .github { loadGitHub() } } }
     @Published var lens: Lens = Lens.projects { didSet { refresh(); if lens == .github { loadGitHub() } } }
+    /// Calendar periods (this week) or rolling windows (last 7 days), for every tab. Stored between launches.
+    @Published var periodMode: PeriodMode = PeriodMode.stored {
+        didSet {
+            guard periodMode != oldValue else { return }
+            PeriodMode.stored = periodMode
+            Log.app.notice("Periods count as \(self.periodMode.rawValue, privacy: .public)")
+            refresh()
+            if lens == .github { loadGitHub() }
+        }
+    }
     @Published private(set) var github: GitHubState = .idle
-    private var githubCache: [Period: GHSnapshot] = [:]
+    private var githubCache: [String: GHSnapshot] = [:]
+    private func cacheKey(_ p: Period, _ m: PeriodMode) -> String { "\(p.rawValue)/\(m.rawValue)" }
     /// Details window, Pages view: nest pages under their site.
     @Published var groupPages = true
     @Published private(set) var usage: UsageSummary?
@@ -83,9 +94,10 @@ final class Store: ObservableObject {
 
     private var refreshToken = 0
 
-    nonisolated private static func load(period: Period, lens: Lens, filter: String?) -> RefreshResult? {
+    nonisolated private static func load(period: Period, mode: PeriodMode, lens: Lens, filter: String?) -> RefreshResult? {
         guard let db = Database(path: AppPaths.database) else { return nil }
         var loader = Loader(db: db)
+        loader.mode = mode
         let today = loader.todayTotal()
         let active = db.meta("active_profile") ?? ""
         loader.profile = filter
@@ -115,9 +127,9 @@ final class Store: ObservableObject {
         health.lastSample = engine?.lastSampleAt
         refreshToken += 1
         let token = refreshToken
-        let (p, l, f) = (period, lens, filterProfile)
+        let (p, m, l, f) = (period, periodMode, lens, filterProfile)
         Task.detached(priority: .userInitiated) {
-            let result = Self.load(period: p, lens: l, filter: f)
+            let result = Self.load(period: p, mode: m, lens: l, filter: f)
             await MainActor.run { if token == self.refreshToken { self.apply(result) } }
         }
     }
@@ -126,30 +138,30 @@ final class Store: ObservableObject {
     func refreshNow() {
         health.accessibility = WindowSampler.accessibilityTrusted
         refreshToken += 1
-        apply(Self.load(period: period, lens: lens, filter: filterProfile))
+        apply(Self.load(period: period, mode: periodMode, lens: lens, filter: filterProfile))
     }
 
     /// Fetches GitHub activity for the current period (cached for 10 minutes per period).
     func loadGitHub(force: Bool = false) {
         guard isVisible(.github) else { return }
-        let p = period
-        if !force, let cached = githubCache[p], Date().timeIntervalSince(cached.fetchedAt) < 600 {
+        let (p, m) = (period, periodMode)
+        if !force, let cached = githubCache[cacheKey(p, m)], Date().timeIntervalSince(cached.fetchedAt) < 600 {
             github = .ready(cached)
             return
         }
         var previous: GHSnapshot?
         if case .ready(let s) = github { previous = s } else if case .loading(let s) = github { previous = s }
-        github = .loading(previous ?? githubCache[p])
+        github = .loading(previous ?? githubCache[cacheKey(p, m)])
         Task {
             let result: GitHubState = await Task.detached {
-                do { return .ready(try GitHubClient.fetch(period: p)) }
+                do { return .ready(try GitHubClient.fetch(period: p, mode: m)) }
                 catch GitHubClient.Failure.missing { return .notConnected("The GitHub CLI isn't installed. Install it with: brew install gh") }
                 catch GitHubClient.Failure.notSignedIn { return .notConnected("Sign in to GitHub once in Terminal with: gh auth login") }
                 catch GitHubClient.Failure.other(let m) { return .failed(m) }
                 catch { return .failed(error.localizedDescription) }
             }.value
-            if case .ready(let snap) = result { githubCache[snap.period] = snap }
-            if p == period { github = result }
+            if case .ready(let snap) = result { githubCache[cacheKey(snap.period, snap.mode)] = snap }
+            if p == period && m == periodMode { github = result }
         }
     }
 

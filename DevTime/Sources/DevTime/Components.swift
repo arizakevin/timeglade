@@ -143,14 +143,11 @@ struct TotalsHeader: View {
                 Text(Fmt.duration(summary.total, empty: "0m"))
                     .font(.system(size: big, weight: .medium)).monospacedDigit()
                 Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(Fmt.range(summary)).font(.system(size: 11)).foregroundStyle(.secondary)
-                    if let prev = summary.previousTotal, prev > 0, summary.period != .all {
-                        let diff = summary.total - prev
-                        Text("\(diff >= 0 ? "+" : "−")\(Fmt.duration(abs(diff), empty: "0m")) vs \(summary.period.comparisonLabel)")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
+                if let prev = summary.previousTotal, prev > 0, summary.period != .all {
+                    let diff = summary.total - prev
+                    Text("\(diff >= 0 ? "+" : "−")\(Fmt.duration(abs(diff), empty: "0m")) vs \(PeriodRange.comparisonLabel(summary.period, mode: summary.mode))")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 14) {
@@ -180,7 +177,6 @@ struct UsageHeader: View {
                 Text(Fmt.duration(usage.total, empty: "0m"))
                     .font(.system(size: big, weight: .medium)).monospacedDigit()
                 Spacer()
-                Text(Fmt.range(period: usage.period, interval: usage.interval)).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             LegendDot(color: Theme.active, text: legend)
         }
@@ -364,6 +360,44 @@ struct LensBar: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+}
+
+/// The dates the current tab counts, always shown under the period tabs: "This month · Dec 1 – today".
+/// Clicking it switches every tab between calendar periods and rolling windows.
+struct PeriodLabel: View {
+    @ObservedObject var store: Store
+    @State private var hover = false
+
+    private var interval: DateInterval {
+        PeriodRange.interval(store.period, mode: store.periodMode, now: Date())
+            ?? store.summary?.interval ?? DateInterval(start: Date(), duration: 1)
+    }
+
+    var body: some View {
+        let switchable = store.period != .all
+        Button { store.periodMode = store.periodMode.other } label: {
+            HStack(spacing: 6) {
+                Text(PeriodRange.label(store.period, mode: store.periodMode, interval: interval, now: Date()))
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                if switchable {
+                    Label(store.periodMode.title, systemImage: "arrow.left.arrow.right")
+                        .labelStyle(.titleAndIcon)
+                        .foregroundStyle(hover ? .secondary : .tertiary)
+                }
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!switchable)
+        .onHover { hover = $0 }
+        .help(store.periodMode == .calendar
+              ? "Counting calendar periods (this week, this month). Click to count rolling windows: last 7 days, last 30 days, last 12 months."
+              : "Counting rolling windows (last 7 days, last 30 days, last 12 months). Click to count calendar periods: this week, this month, this year.")
     }
 }
 

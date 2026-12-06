@@ -24,7 +24,10 @@ struct MainView: View {
 
             LensBar(selection: $store.lens, lenses: store.visibleLenses.filter { windowed || $0 != .pages })
             Divider().opacity(0.5)
-            PeriodBar(selection: $store.period, periods: Period.allCases.filter { windowed || $0 != .all })
+            VStack(alignment: .leading, spacing: 4) {
+                PeriodBar(selection: $store.period, periods: Period.allCases.filter { windowed || $0 != .all })
+                PeriodLabel(store: store)
+            }
 
             if store.databaseMissing {
                 missing

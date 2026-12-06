@@ -108,7 +108,6 @@ struct MeetingsView: View {
                     Text(Fmt.duration(summary.meetingTotal, empty: "0m"))
                         .font(.system(size: big, weight: .semibold, design: .rounded)).monospacedDigit()
                     Spacer()
-                    Text(Fmt.range(period: summary.period, interval: summary.interval)).font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 LegendDot(color: Theme.active, text: "In meetings and calls")
             }

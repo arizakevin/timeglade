@@ -13,15 +13,6 @@ enum Period: String, CaseIterable, Identifiable {
         case .all: "All"
         }
     }
-    var comparisonLabel: String {
-        switch self {
-        case .day: "yesterday by now"
-        case .week: "last week so far"
-        case .month: "last month so far"
-        case .year: "last year so far"
-        case .all: ""
-        }
-    }
 }
 
 /// What the lists show: your projects (the dev lens) or everything you did on the computer.
@@ -46,6 +37,7 @@ struct MeetingGroup: Identifiable {
 
 struct MeetingsSummary {
     var period: Period
+    var mode: PeriodMode = .calendar
     var interval: DateInterval
     var groups: [MeetingGroup]
     var points: [ChartPoint]
@@ -64,6 +56,7 @@ struct UsageRow: Identifiable {
 struct UsageSummary {
     var lens: Lens
     var period: Period
+    var mode: PeriodMode = .calendar
     var interval: DateInterval
     var total: TimeInterval
     var rows: [UsageRow]
@@ -91,6 +84,7 @@ struct ChartPoint: Identifiable {
 
 struct Summary {
     var period: Period
+    var mode: PeriodMode = .calendar
     var interval: DateInterval
     var projects: [ProjectTotal]
     var active: TimeInterval
@@ -136,22 +130,6 @@ enum Fmt {
         let m = Int((seconds / 60).rounded())
         if m <= 0 { return "0m" }
         return m < 60 ? "\(m)m" : "\(m / 60)h \(String(format: "%02d", m % 60))m"
-    }
-
-    static func range(_ s: Summary) -> String { range(period: s.period, interval: s.interval) }
-
-    static func range(period: Period, interval: DateInterval) -> String {
-        let f = DateFormatter()
-        switch period {
-        case .day: f.dateFormat = "EEEE d MMM"; return f.string(from: interval.start)
-        case .week:
-            let end = interval.end.addingTimeInterval(-1)
-            f.dateFormat = "d MMM"
-            return "\(f.string(from: interval.start)) – \(f.string(from: end))"
-        case .month: f.dateFormat = "MMMM yyyy"; return f.string(from: interval.start)
-        case .year: f.dateFormat = "yyyy"; return f.string(from: interval.start)
-        case .all: return "All time"
-        }
     }
 
     static func ago(_ date: Date) -> String {

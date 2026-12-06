@@ -13,6 +13,7 @@ struct GHCommit: Identifiable { var id: String; var repo: String; var message: S
 struct GHSnapshot {
     var login: String
     var period: Period
+    var mode: PeriodMode = .calendar
     var from: Date
     var fetchedAt = Date()
     var commits = 0, pullRequests = 0, reviews = 0, issues = 0, privateContributions = 0
@@ -66,28 +67,25 @@ enum GitHubClient {
         return data
     }
 
-    static func range(for period: Period, now: Date = Date()) -> Date {
-        var cal = Calendar.current
-        cal.firstWeekday = 2
-        let year = cal.date(byAdding: .day, value: -364, to: cal.startOfDay(for: now))!
-        switch period {
-        case .day: return cal.startOfDay(for: now)
-        case .week: return cal.dateInterval(of: .weekOfYear, for: now)!.start
-        case .month: return cal.dateInterval(of: .month, for: now)!.start
-        case .year, .all: return year
-        }
+    /// The contribution graph: the last 52 weeks, whatever the period.
+    static func graphStart(now: Date) -> Date {
+        let cal = PeriodRange.calendar
+        return cal.date(byAdding: .day, value: -364, to: cal.startOfDay(for: now))!
+    }
+
+    /// Where the period's counts start: the same dates as every other tab. "All" uses the graph's year,
+    /// since GitHub counts contributions over at most one year per query.
+    static func range(for period: Period, mode: PeriodMode, now: Date = Date()) -> Date {
+        PeriodRange.interval(period, mode: mode, now: now)?.start ?? graphStart(now: now)
     }
 
     /// Blocking: run off the main thread.
-    static func fetch(period: Period) throws -> GHSnapshot {
+    static func fetch(period: Period, mode: PeriodMode) throws -> GHSnapshot {
         let now = Date()
         let iso = ISO8601DateFormatter()
-        let from = range(for: period, now: now)
-        let yearFrom = Calendar.current.date(byAdding: .day, value: -364, to: Calendar.current.startOfDay(for: now))!
-        let day = DateFormatter()
-        day.dateFormat = "yyyy-MM-dd"
-        day.timeZone = TimeZone(identifier: "UTC")
-        let fromDay = day.string(from: from)
+        let from = range(for: period, mode: mode, now: now)
+        let yearFrom = graphStart(now: now)
+        let fromDay = iso.string(from: from)   // local midnight as a UTC timestamp, so the search starts on the same day
 
         let query = """
         query($yfrom: DateTime!, $pfrom: DateTime!, $to: DateTime!, $qm: String!, $qo: String!) {
@@ -116,7 +114,7 @@ enum GitHubClient {
         if let errs = root["errors"] as? [[String: Any]], let m = errs.first?["message"] as? String { throw Failure.other(m) }
         guard let d = root["data"] as? [String: Any], let viewer = d["viewer"] as? [String: Any] else { throw Failure.other("No data") }
 
-        var snap = GHSnapshot(login: (viewer["login"] as? String) ?? "", period: period, from: from)
+        var snap = GHSnapshot(login: (viewer["login"] as? String) ?? "", period: period, mode: mode, from: from)
         let userID = (viewer["id"] as? String) ?? ""
         let year = viewer["year"] as? [String: Any]
         let cal = year?["contributionCalendar"] as? [String: Any]

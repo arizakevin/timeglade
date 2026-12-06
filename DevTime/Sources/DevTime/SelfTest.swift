@@ -48,11 +48,11 @@ enum SelfTest {
 
     /// Fetches GitHub activity through gh and prints a summary for each period.
     static func github() {
-        for period in [Period.day, .week, .month] {
+        for (period, mode) in [(Period.day, PeriodMode.calendar), (.week, .calendar), (.month, .calendar), (.week, .rolling), (.month, .rolling), (.year, .calendar), (.year, .rolling)] {
             let t0 = Date()
             do {
-                let s = try GitHubClient.fetch(period: period)
-                print("\(period.title): @\(s.login) commits \(s.commits), PRs \(s.pullRequests), merged \(s.mergedCount), reviews \(s.reviews); " +
+                let s = try GitHubClient.fetch(period: period, mode: mode)
+                print("\(period.title) \(mode.title): from \(s.from) @\(s.login) commits \(s.commits), PRs \(s.pullRequests), merged \(s.mergedCount), reviews \(s.reviews); " +
                       "year \(s.yearTotal) in \(s.weeks.count) weeks; repos \(s.repos.prefix(3).map { "\($0.name)(\($0.commits))" }.joined(separator: ", ")); " +
                       "merged list \(s.merged.count), opened \(s.opened.count), commits \(s.recentCommits.count)  [\(String(format: "%.1f", Date().timeIntervalSince(t0)))s]")
                 if period == .week, let first = s.recentCommits.first { print("  latest commit: \(first.repo): \(first.message)") }

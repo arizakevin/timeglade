@@ -8,25 +8,15 @@ struct Loader {
     let db: Database
     /// nil = every profile, "" = time with no profile, otherwise that profile only.
     var profile: String?
-    var calendar: Calendar = {
-        var c = Calendar.current
-        c.firstWeekday = 2          // weeks start on Monday, like devtime.py
-        c.minimumDaysInFirstWeek = 4
-        return c
-    }()
+    /// Calendar periods (this week) or rolling windows (last 7 days).
+    var mode: PeriodMode = .calendar
+    var calendar: Calendar = PeriodRange.calendar   // weeks start on Monday
 
     func interval(for period: Period, now: Date) -> DateInterval {
-        let cal = calendar
-        switch period {
-        case .day: return cal.dateInterval(of: .day, for: now)!
-        case .week: return cal.dateInterval(of: .weekOfYear, for: now)!
-        case .month: return cal.dateInterval(of: .month, for: now)!
-        case .year: return cal.dateInterval(of: .year, for: now)!
-        case .all:
-            let first = db.query("SELECT MIN(ts) FROM ticks") { $0.int(0) }.first ?? 0
-            let start = first > 0 ? Date(timeIntervalSince1970: TimeInterval(first)) : now
-            return DateInterval(start: cal.startOfDay(for: start), end: now.addingTimeInterval(1))
-        }
+        if let range = PeriodRange.interval(period, mode: mode, now: now, calendar: calendar) { return range }
+        let first = db.query("SELECT MIN(ts) FROM ticks") { $0.int(0) }.first ?? 0
+        let start = first > 0 ? Date(timeIntervalSince1970: TimeInterval(first)) : now
+        return DateInterval(start: calendar.startOfDay(for: start), end: now.addingTimeInterval(1))
     }
 
     func summary(_ period: Period, now: Date = Date()) -> Summary {
@@ -60,8 +50,7 @@ struct Loader {
         }
 
         var previous: TimeInterval?
-        if let comp = previousComponent(period),
-           let prevStart = calendar.date(byAdding: comp, value: -1, to: full.start) {
+        if let prevStart = PeriodRange.previousStart(period, mode: mode, start: full.start, calendar: calendar) {
             let elapsed = min(now, full.end).timeIntervalSince(full.start)
             let a = Int64(prevStart.timeIntervalSince1970)
             let b = Int64(prevStart.addingTimeInterval(elapsed).timeIntervalSince1970)
@@ -76,7 +65,7 @@ struct Loader {
             .filter { $0.total > 0 || $0.agent > 0 }
             .sorted { ($0.total, $0.agent) > ($1.total, $1.agent) }
 
-        return Summary(period: period, interval: full, projects: projects, active: active, background: background,
+        return Summary(period: period, mode: mode, interval: full, projects: projects, active: active, background: background,
                        agent: agent, previousTotal: previous, points: points, bucketUnit: unit)
     }
 
@@ -94,17 +83,8 @@ struct Loader {
         return Date(timeIntervalSince1970: t)
     }
 
-    private func previousComponent(_ p: Period) -> Calendar.Component? {
-        switch p {
-        case .day: .day
-        case .week: .weekOfYear
-        case .month: .month
-        case .year: .year
-        case .all: nil
-        }
-    }
-
     /// Which buckets the bar chart covers: last 7 days for "day", the whole period otherwise.
+    /// Month buckets start at the first of the month; `dataStart` keeps the counted data inside the period.
     func chartRange(period: Period, full: DateInterval, now: Date) -> (start: Date, end: Date, unit: Calendar.Component) {
         let cal = calendar
         let longAll = period == .all && full.duration > 100 * 86400
@@ -113,6 +93,9 @@ struct Loader {
         if period == .day {
             start = cal.date(byAdding: .day, value: -6, to: full.start)!   // last 7 days for context
         }
+        if unit == .month && !longAll {
+            start = cal.dateInterval(of: .month, for: full.start)!.start   // rolling year: starts mid-month
+        }
         if longAll {
             start = cal.dateInterval(of: .month, for: full.start)!.start
             end = cal.dateInterval(of: .month, for: now)!.end
@@ -120,6 +103,11 @@ struct Loader {
             end = cal.startOfDay(for: now).addingTimeInterval(86400)
         }
         return (start, end, unit)
+    }
+
+    /// Day charts show the week before for context; other charts count only the period itself.
+    func dataStart(period: Period, chartStart: Date, full: DateInterval) -> Date {
+        period == .day ? chartStart : max(chartStart, full.start)
     }
 
     private func chart(period: Period, full: DateInterval, now: Date) -> ([ChartPoint], Calendar.Component) {
@@ -131,7 +119,7 @@ struct Loader {
         df.timeZone = cal.timeZone
 
         var seconds: [String: [String: Double]] = [:]
-        var ca: [Database.Arg] = [.text(fmt), .int(Int64(start.timeIntervalSince1970)), .int(Int64(end.timeIntervalSince1970))]
+        var ca: [Database.Arg] = [.text(fmt), .int(Int64(dataStart(period: period, chartStart: start, full: full).timeIntervalSince1970)), .int(Int64(end.timeIntervalSince1970))]
         let cf = profile.map { p -> String in ca.append(.text(p)); return " AND profile = ?" } ?? ""
         let rows = db.query("""
             SELECT strftime(?, ts, 'unixepoch', 'localtime'), mode, COUNT(*) FROM ticks
@@ -185,7 +173,7 @@ struct Loader {
         let (cs, ce, unit) = chartRange(period: period, full: full, now: now)
         let monthly = unit == .month
         var byBucket: [String: Double] = [:]
-        var da: [Database.Arg] = [.text(kind), .text(Self.dayFormat.string(from: cs)), .text(Self.dayFormat.string(from: ce))]
+        var da: [Database.Arg] = [.text(kind), .text(Self.dayFormat.string(from: dataStart(period: period, chartStart: cs, full: full))), .text(Self.dayFormat.string(from: ce))]
         let df2 = profile.map { p -> String in da.append(.text(p)); return " AND profile = ?" } ?? ""
         for (day, secs) in db.query("SELECT day, SUM(seconds) FROM usage WHERE kind = ? AND day >= ? AND day < ?\(df2) GROUP BY day",
                                     da, { ($0.text(0), $0.double(1)) }) {
@@ -214,7 +202,7 @@ struct Loader {
             }
             for (site, row) in pages { pagesBySite[site, default: []].append(row) }
         }
-        return UsageSummary(lens: lens, period: period, interval: full, total: total, rows: rows, points: points, bucketUnit: unit,
+        return UsageSummary(lens: lens, period: period, mode: mode, interval: full, total: total, rows: rows, points: points, bucketUnit: unit,
                             pagesBySite: pagesBySite)
     }
 
@@ -240,7 +228,7 @@ struct Loader {
 
         let (cs, ce, unit) = chartRange(period: period, full: full, now: now)
         let monthly = unit == .month
-        var da: [Database.Arg] = [.text(Self.dayFormat.string(from: cs)), .text(Self.dayFormat.string(from: ce))]
+        var da: [Database.Arg] = [.text(Self.dayFormat.string(from: dataStart(period: period, chartStart: cs, full: full))), .text(Self.dayFormat.string(from: ce))]
         let pf2 = profile.map { p -> String in da.append(.text(p)); return " AND profile = ?" } ?? ""
         var byBucket: [String: Double] = [:]
         for (day, secs) in db.query("SELECT day, SUM(seconds) FROM usage WHERE kind = 'meet' AND day >= ? AND day < ?\(pf2) GROUP BY day",
@@ -256,6 +244,6 @@ struct Loader {
             guard let next = calendar.date(byAdding: unit, value: 1, to: d) else { break }
             d = next
         }
-        return MeetingsSummary(period: period, interval: full, groups: groups, points: points, bucketUnit: unit)
+        return MeetingsSummary(period: period, mode: mode, interval: full, groups: groups, points: points, bucketUnit: unit)
     }
 }
