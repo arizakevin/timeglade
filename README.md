@@ -38,6 +38,13 @@ data source only it needs: Projects stops the Claude log reading and tick buildi
 their rollups (Sites and Pages also stop reading the browser address bar and favicons), Meetings stops the microphone check,
 GitHub stops the `gh` calls. Window sampling stops only when every tab that uses it is hidden. Collected data is kept.
 
+**Periods**: Day, Week, Month and Year count either calendar periods (today, this week, this month, this year;
+the default) or rolling windows (today, the last 7 days, the last 30 days, the last 12 months, today included).
+The line under the period tabs always says which dates are counted ("This month · Dec 1 – today"); click it to switch.
+The choice is also in Settings → General, applies to every tab including GitHub, and is remembered. Comparisons follow it:
+calendar compares with the same part of the previous period ("last month so far"), rolling with the previous equal
+window ("previous 30 days"). Weeks start on Monday. GitHub's contribution graph always shows the last year.
+
 There is one view: the menu-bar popover, and the same view in a resizable window ("pop out" button, or right-click >
 Open in Window) that also adds the all-time period, the Pages tab, longer GitHub lists and the tab settings.
 
@@ -90,6 +97,7 @@ changed or turned off in Settings, which also warns when another app already use
 DEVTIME_DATA_DIR=/tmp/x DevTime --test-ingest --compare old.db   # parse all logs, compare with another db
 DevTime --test-live 40                                           # run the engine for 40 s and print what it recorded
 DevTime --snapshot out.png week                                  # render the popover to a PNG
+DevTime --test-periods                                           # check calendar and rolling date ranges
 ```
 
 ## History
