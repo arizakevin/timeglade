@@ -25,6 +25,7 @@ enum DevTimeMain {
         if args.contains("--test-icons") { SelfTest.icons(); exit(0) }
         if args.contains("--test-github") { SelfTest.github(); exit(0) }
         if args.contains("--test-meetings") { SelfTest.meetingRules(); exit(0) }
+        if args.contains("--test-periods") { exit(PeriodTest.run() ? 0 : 1) }
 
 
         // A bare dev binary (swift build output, not inside an .app) must never start as a second menu-bar instance.
