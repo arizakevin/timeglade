@@ -19,6 +19,8 @@ final class SetupModel {
     @ObservationIgnored let store: Store
     /// Set by the app delegate: whether the menu-bar icon is actually on screen.
     @ObservationIgnored var statusItemVisible: () -> Bool = { false }
+    /// Set by the window controller: shows the setup window in front of the other apps.
+    @ObservationIgnored var bringForward: () -> Void = {}
 
     init(store: Store) {
         self.store = store
@@ -223,7 +225,10 @@ private struct PermissionsStep: View {
         // Re-check while the step is showing, so changes made in System Settings appear on their own.
         .task {
             while !Task.isCancelled {
-                accessibility = WindowSampler.accessibilityTrusted
+                let trusted = WindowSampler.accessibilityTrusted
+                // System Settings is in front at this point: come back to show the tick and the Continue button.
+                if trusted, !accessibility { model.bringForward() }
+                accessibility = trusted
                 launchAtLogin = SMAppService.mainApp.status == .enabled
                 iconVisible = model.statusItemVisible()
                 try? await Task.sleep(for: .seconds(1.5))
@@ -312,6 +317,10 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
         if window == nil {
             let model = SetupModel(store: store)
             model.statusItemVisible = statusItemVisible
+            model.bringForward = { [weak self] in
+                NSApp.activate(ignoringOtherApps: true)
+                self?.window?.makeKeyAndOrderFront(nil)
+            }
             let view = SetupView(model: model, openWindow: openWindow, close: { [weak self] in self?.window?.close() })
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "Set Up Timeglade"
