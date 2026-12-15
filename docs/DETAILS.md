@@ -1,16 +1,16 @@
-# Pairclock in detail
+# Timeglade in detail
 
 Hours per project, split into **active** (you at the keyboard, with a project's window in front) and
 **background** (Claude Code working on a project while you're away or in another app).
 
-Pairclock is one native macOS menu-bar app. Its only dependency is Sparkle, for updates: no ActivityWatch, no Wakapi, no Python.
+Timeglade is one native macOS menu-bar app. Its only dependency is Sparkle, for updates: no ActivityWatch, no Wakapi, no Python.
 
 ```
 front app + window title + idle time (every 5 s)  ─┐
-Claude Code logs  (~/.claude/projects/**/*.jsonl)  ─┴─► 30-second ticks ─► pairclock.db ─► menu bar + Details window
+Claude Code logs  (~/.claude/projects/**/*.jsonl)  ─┴─► 30-second ticks ─► timeglade.db ─► menu bar + Details window
 ```
 
-Beyond the dev lens, Pairclock is a general time tracker. The popover and Details window switch between
+Beyond the dev lens, Timeglade is a general time tracker. The popover and Details window switch between
 **Projects**, **Apps**, **Sites** (and **Pages** in Details): time at the computer per app, per website and per page title,
 from the same samples (only counted while you were at the keyboard). Sites come from the browser address bar when
 macOS exposes it, otherwise from the window title. Private/incognito windows are never recorded (only that a browser was open).
@@ -22,7 +22,7 @@ favicons/touch icons, ...). Sites can be opened to show the pages visited on the
 
 The **GitHub** view shows your activity (commits, pull requests opened and merged, reviews, top repositories, a
 contribution heatmap, recent commits) through the GitHub CLI you are already signed in with (`gh auth login`).
-Pairclock never sees or stores a token.
+Timeglade never sees or stores a token.
 
 **Meetings** shows time in calls and meetings (Zoom, Microsoft Teams, Google Meet, FaceTime, Webex, Slack huddles),
 in the calendar (Google Calendar page or app, Apple Calendar) and in messaging (WhatsApp, Telegram, Slack, ...).
@@ -61,19 +61,19 @@ Each 30 s slot gets exactly one label, so totals never double count:
 ## Install / rebuild
 
 ```bash
-Pairclock/build.sh --install             # builds, makes the icon, signs, installs to /Applications and starts it
+Timeglade/build.sh --install             # builds, makes the icon, signs, installs to /Applications and starts it
                                          # (first stops every older copy so two instances never coexist)
-Pairclock/build.sh --install --no-open   # same, without starting it (then open it from Finder)
+Timeglade/build.sh --install --no-open   # same, without starting it (then open it from Finder)
 ```
 
-Logs: `/usr/bin/log show --last 1h --style compact --predicate 'subsystem == "com.chelonelabs.pairclock"'`
+Logs: `/usr/bin/log show --last 1h --style compact --predicate 'subsystem == "com.chelonelabs.timeglade"'`
 
-The first time you open Pairclock by hand, a short setup window explains what it tracks, lets you turn tabs off,
-and checks the permissions live: **Window titles** (enable Pairclock under System Settings → Privacy & Security →
+The first time you open Timeglade by hand, a short setup window explains what it tracks, lets you turn tabs off,
+and checks the permissions live: **Window titles** (enable Timeglade under System Settings → Privacy & Security →
 Accessibility; without it time is matched by app only), the menu-bar icon, and Launch at login.
 The build signs with your Apple Development identity, so the permission survives rebuilds.
 
-Opening Pairclock by hand (Finder, Spotlight) shows its window; a launch at login stays in the menu bar.
+Opening Timeglade by hand (Finder, Spotlight) shows its window; a launch at login stays in the menu bar.
 
 **Settings** (⌘, or the gear / ⋯ / right-click menus): Launch at login, window-title permission, Run Setup Again…,
 keyboard shortcuts, tabs, profiles, live status (window sampling, last update, Claude logs, GitHub) and the data folder.
@@ -87,15 +87,15 @@ The downloaded app checks GitHub for a new version once a day, using [Sparkle](h
 
 ## Releasing
 
-`Pairclock/build.sh --release` builds for Apple silicon and Intel, signs with the Developer ID certificate, sends the
-app to Apple for notarization, and writes `build/Pairclock.zip`, the update feed `build/appcast.xml` and the Homebrew cask `build/pairclock.rb`. It needs a
+`Timeglade/build.sh --release` builds for Apple silicon and Intel, signs with the Developer ID certificate, sends the
+app to Apple for notarization, and writes `build/Timeglade.zip`, the update feed `build/appcast.xml` and the Homebrew cask `build/timeglade.rb`. It needs a
 `notarytool` keychain profile named `chelonelabs-notary`. Raise `VERSION` and `BUILD` in the script first, and publish
 the zip and the feed as release `v` + `VERSION`.
 
 ## Where things live
 
-`~/Library/Application Support/Pairclock/`
-- `pairclock.db`: ticks, Claude spans, prompts and raw window samples (titles are deleted after 30 days).
+`~/Library/Application Support/Timeglade/`
+- `timeglade.db`: ticks, Claude spans, prompts and raw window samples (titles are deleted after 30 days).
 - `config.json`: project rules. Every folder under `~/Development/{Apps,Games,Tools,Websites}` and `~/Development`
   is a project, Claude worktrees count toward their parent, and a window counts for a project when its title or URL
   contains the project name or one of its `keywords`. Edit and restart (rules also reload every 10 min).
@@ -105,8 +105,8 @@ Claude Code deletes its old logs. To keep them for longer, set `cleanupPeriodDay
 ## Developer checks
 
 ```bash
-PAIRCLOCK_DATA_DIR=/tmp/x Pairclock --test-ingest --compare old.db   # parse all logs, compare with another db
-Pairclock --test-live 40                                           # run the engine for 40 s and print what it recorded
-Pairclock --snapshot out.png week                                  # render the popover to a PNG
-Pairclock --test-periods                                           # check calendar and rolling date ranges
+TIMEGLADE_DATA_DIR=/tmp/x Timeglade --test-ingest --compare old.db   # parse all logs, compare with another db
+Timeglade --test-live 40                                           # run the engine for 40 s and print what it recorded
+Timeglade --snapshot out.png week                                  # render the popover to a PNG
+Timeglade --test-periods                                           # check calendar and rolling date ranges
 ```

@@ -1,13 +1,13 @@
-// The About window: who makes Pairclock, how to support it and where to get help.
+// The About window: who makes Timeglade, how to support it and where to get help.
 
 import AppKit
 import SwiftUI
 
 enum About {
-    static let name = "Pairclock"
-    static let repository = "https://github.com/arizakevin/pairclock"
-    static let website = "https://www.chelonelabs.xyz/tools/pairclock"
-    static let thanks = "If Pairclock helped you organize your week, or just showed you where it went, you can buy me a chocolate. It helps me keep these little tools free."
+    static let name = "Timeglade"
+    static let repository = "https://github.com/arizakevin/timeglade"
+    static let website = "https://www.chelonelabs.xyz/tools/timeglade"
+    static let thanks = "If Timeglade helped you organize your week, or just showed you where it went, you can buy me a chocolate. It helps me keep these little tools free."
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     }

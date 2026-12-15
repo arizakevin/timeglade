@@ -1,20 +1,20 @@
-<img src="docs/icon.png" width="96" alt="Pairclock icon">
+<img src="docs/icon.png" width="96" alt="Timeglade icon">
 
-# Pairclock
+# Timeglade
 
 A small, automatic time tracker for the Mac menu bar.
 
-Free and open source, for macOS 14 or later. No accounts and no analytics. [See it in action](https://www.chelonelabs.xyz/tools/pairclock).
+Free and open source, for macOS 14 or later. No accounts and no analytics. [See it in action](https://www.chelonelabs.xyz/tools/timeglade).
 
 ## Install
 
-1. Download [Pairclock.zip](https://github.com/arizakevin/pairclock/releases/latest/download/Pairclock.zip) and unzip it.
-2. Move Pairclock to your Applications folder and open it.
+1. Download [Timeglade.zip](https://github.com/arizakevin/timeglade/releases/latest/download/Timeglade.zip) and unzip it.
+2. Move Timeglade to your Applications folder and open it.
 
 Or with [Homebrew](https://brew.sh):
 
 ```bash
-brew install --cask arizakevin/tap/pairclock
+brew install --cask arizakevin/tap/timeglade
 ```
 
 ## Use
@@ -24,16 +24,16 @@ brew install --cask arizakevin/tap/pairclock
 - **Use profiles** to keep work and personal time apart.
 - **If you use Claude Code**, the time it works while you’re away is counted separately.
 
-Pairclock asks for Accessibility access to read window titles, which is how it tells projects and sites apart. Without it, time is counted by app only. Private browser windows are never recorded, and your history stays on your Mac.
+Timeglade asks for Accessibility access to read window titles, which is how it tells projects and sites apart. Without it, time is counted by app only. Private browser windows are never recorded, and your history stays on your Mac.
 
-**Your project folders:** Pairclock looks in `~/Development`. If yours are somewhere else, choose Settings › Edit Project Rules and change `roots`.
+**Your project folders:** Timeglade looks in `~/Development`. If yours are somewhere else, choose Settings › Edit Project Rules and change `roots`.
 
 ## Build it yourself
 
 You need Xcode.
 
 ```bash
-Pairclock/build.sh --install
+Timeglade/build.sh --install
 ```
 
 This replaces the copy in Applications and starts it.
@@ -42,10 +42,10 @@ This replaces the copy in Applications and starts it.
 
 ## Support
 
-If Pairclock helps you, star this repository, [sponsor me on GitHub](https://github.com/sponsors/arizakevin) or [support my work on Ko-fi](https://ko-fi.com/kevinariza). Found a problem? [Open an issue](https://github.com/arizakevin/pairclock/issues).
+If Timeglade helps you, star this repository, [sponsor me on GitHub](https://github.com/sponsors/arizakevin) or [support my work on Ko-fi](https://ko-fi.com/kevinariza). Found a problem? [Open an issue](https://github.com/arizakevin/timeglade/issues).
 
 ## License
 
-The code is under the [MIT License](LICENSE). The Pairclock name and icon are not included in it.
+The code is under the [MIT License](LICENSE). The Timeglade name and icon are not included in it.
 
 Made by [Kevin Ariza](https://www.kevinariza.info) at [Chelone Labs](https://www.chelonelabs.xyz).

@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Builds Pairclock.app. Use --install to copy it to /Applications and start it.
+# Builds Timeglade.app. Use --install to copy it to /Applications and start it.
 # Use --release to build for Apple silicon and Intel, sign with Developer ID, notarize, and write
-# build/Pairclock.zip and the Homebrew cask build/pairclock.rb. Raise VERSION and BUILD first.
+# build/Timeglade.zip and the Homebrew cask build/timeglade.rb. Raise VERSION and BUILD first.
 # Add --no-open to install without starting it (agents use this: an app started from an agent's shell can get its
 # menu-bar icon blocked by Control Center; open it from Finder instead).
 set -euo pipefail
 cd "$(dirname "$0")"
-APP=build/Pairclock.app
+APP=build/Timeglade.app
 VERSION=1.0.0
 BUILD=1
 RELEASE=0
@@ -14,14 +14,14 @@ RELEASE=0
 
 if (( RELEASE )); then
   swift build -c release --arch arm64 --arch x86_64
-  BINARY="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Pairclock"
+  BINARY="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Timeglade"
 else
   swift build -c release
-  BINARY=.build/release/Pairclock
+  BINARY=.build/release/Timeglade
 fi
 rm -rf "$APP" build/AppIcon.iconset
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BINARY" "$APP/Contents/MacOS/Pairclock"
+cp "$BINARY" "$APP/Contents/MacOS/Timeglade"
 
 swift tools/make_icon.swift build/AppIcon.iconset >/dev/null
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
@@ -33,7 +33,7 @@ ditto .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sp
 # Only release builds look for updates: they carry the address of the feed and the key that updates are checked against.
 UPDATE_KEYS=""
 if (( RELEASE )); then
-  UPDATE_KEYS="<key>SUFeedURL</key><string>https://github.com/arizakevin/pairclock/releases/latest/download/appcast.xml</string>
+  UPDATE_KEYS="<key>SUFeedURL</key><string>https://github.com/arizakevin/timeglade/releases/latest/download/appcast.xml</string>
   <key>SUPublicEDKey</key><string>Os2XfgFLhgd/UuCRWvxprsZ1OqIuX/XprCKQKj4lSa4=</string>
   <key>SUEnableAutomaticChecks</key><true/>
   <key>SUScheduledCheckInterval</key><integer>86400</integer>"
@@ -43,10 +43,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Pairclock</string>
-  <key>CFBundleDisplayName</key><string>Pairclock</string>
-  <key>CFBundleIdentifier</key><string>com.chelonelabs.pairclock</string>
-  <key>CFBundleExecutable</key><string>Pairclock</string>
+  <key>CFBundleName</key><string>Timeglade</string>
+  <key>CFBundleDisplayName</key><string>Timeglade</string>
+  <key>CFBundleIdentifier</key><string>com.chelonelabs.timeglade</string>
+  <key>CFBundleExecutable</key><string>Timeglade</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
@@ -67,42 +67,42 @@ if (( RELEASE )); then
   for part in "$SPARKLE"/XPCServices/*.xpc "$SPARKLE/Autoupdate" "$SPARKLE/Updater.app" "$APP/Contents/Frameworks/Sparkle.framework" "$APP"; do
     codesign --force --options runtime --timestamp --preserve-metadata=entitlements --sign "$IDENTITY" "$part"
   done
-  ditto -c -k --keepParent "$APP" build/Pairclock.zip
-  xcrun notarytool submit build/Pairclock.zip --keychain-profile chelonelabs-notary --wait
+  ditto -c -k --keepParent "$APP" build/Timeglade.zip
+  xcrun notarytool submit build/Timeglade.zip --keychain-profile chelonelabs-notary --wait
   xcrun stapler staple "$APP"
   # Zip again so the download carries the notarization ticket and opens offline.
-  rm build/Pairclock.zip
-  ditto -c -k --keepParent "$APP" build/Pairclock.zip
+  rm build/Timeglade.zip
+  ditto -c -k --keepParent "$APP" build/Timeglade.zip
   spctl --assess --type execute --verbose=2 "$APP"
   # The update feed, signed with the Chelone Labs key in the login keychain. It goes on the GitHub release, next to the zip.
-  SIGNATURE=$(.build/artifacts/sparkle/Sparkle/bin/sign_update --account chelonelabs build/Pairclock.zip)
+  SIGNATURE=$(.build/artifacts/sparkle/Sparkle/bin/sign_update --account chelonelabs build/Timeglade.zip)
   cat > build/appcast.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>Pairclock</title>
+    <title>Timeglade</title>
     <item>
-      <title>Pairclock $VERSION</title>
+      <title>Timeglade $VERSION</title>
       <pubDate>$(LC_ALL=en_US.UTF-8 date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
       <sparkle:version>$BUILD</sparkle:version>
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/arizakevin/pairclock/releases/tag/v$VERSION</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/arizakevin/pairclock/releases/download/v$VERSION/Pairclock.zip" type="application/octet-stream" $SIGNATURE/>
+      <sparkle:fullReleaseNotesLink>https://github.com/arizakevin/timeglade/releases/tag/v$VERSION</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/arizakevin/timeglade/releases/download/v$VERSION/Timeglade.zip" type="application/octet-stream" $SIGNATURE/>
     </item>
   </channel>
 </rss>
 XML
-  # Homebrew cask for the shared tap, arizakevin/homebrew-tap (Casks/pairclock.rb).
-  cat > build/pairclock.rb <<RUBY
-cask "pairclock" do
+  # Homebrew cask for the shared tap, arizakevin/homebrew-tap (Casks/timeglade.rb).
+  cat > build/timeglade.rb <<RUBY
+cask "timeglade" do
   version "$VERSION"
-  sha256 "$(shasum -a 256 build/Pairclock.zip | cut -d' ' -f1)"
+  sha256 "$(shasum -a 256 build/Timeglade.zip | cut -d' ' -f1)"
 
-  url "https://github.com/arizakevin/pairclock/releases/download/v#{version}/Pairclock.zip"
-  name "Pairclock"
+  url "https://github.com/arizakevin/timeglade/releases/download/v#{version}/Timeglade.zip"
+  name "Timeglade"
   desc "Automatic time tracker for projects, apps and websites"
-  homepage "https://www.chelonelabs.xyz/tools/pairclock"
+  homepage "https://www.chelonelabs.xyz/tools/timeglade"
 
   livecheck do
     url :url
@@ -112,18 +112,18 @@ cask "pairclock" do
   auto_updates true
   depends_on macos: ">= :sonoma"
 
-  app "Pairclock.app"
+  app "Timeglade.app"
 
-  uninstall quit: "com.chelonelabs.pairclock"
+  uninstall quit: "com.chelonelabs.timeglade"
 
   zap trash: [
-    "~/Library/Application Support/Pairclock",
-    "~/Library/Preferences/com.chelonelabs.pairclock.plist",
+    "~/Library/Application Support/Timeglade",
+    "~/Library/Preferences/com.chelonelabs.timeglade.plist",
   ]
 end
 RUBY
   rm -rf "$APP"
-  echo "Release $VERSION ($BUILD): build/Pairclock.zip, build/appcast.xml and build/pairclock.rb"
+  echo "Release $VERSION ($BUILD): build/Timeglade.zip, build/appcast.xml and build/timeglade.rb"
   exit 0
 fi
 
@@ -150,26 +150,26 @@ done
 if [[ "$INSTALL" == "1" ]]; then
   # Remove every older copy first so two instances (and two permission entries) never coexist:
   # the installed app, a build-folder copy and any bare dev binary left running by a test.
-  pkill -x Pairclock 2>/dev/null || true
-  pkill -f "Pairclock.app/Contents/MacOS/Pairclock" 2>/dev/null || true
-  pkill -f ".build/release/Pairclock" 2>/dev/null || true
-  for _ in {1..30}; do pgrep -x Pairclock >/dev/null || break; sleep 0.3; done
-  pkill -9 -x Pairclock 2>/dev/null || true
-  rm -rf /Applications/Pairclock.app
-  ditto "$APP" /Applications/Pairclock.app
+  pkill -x Timeglade 2>/dev/null || true
+  pkill -f "Timeglade.app/Contents/MacOS/Timeglade" 2>/dev/null || true
+  pkill -f ".build/release/Timeglade" 2>/dev/null || true
+  for _ in {1..30}; do pgrep -x Timeglade >/dev/null || break; sleep 0.3; done
+  pkill -9 -x Timeglade 2>/dev/null || true
+  rm -rf /Applications/Timeglade.app
+  ditto "$APP" /Applications/Timeglade.app
   # Drop the build copy so Spotlight, Launch Services and Login Items only see the installed one.
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" >/dev/null 2>&1 || true
   rm -rf "$APP"
-  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Pairclock.app >/dev/null 2>&1 || true
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Timeglade.app >/dev/null 2>&1 || true
   if [[ "$OPEN" == "1" ]]; then
-    open /Applications/Pairclock.app
+    open /Applications/Timeglade.app
     sleep 2
-    echo "Installed /Applications/Pairclock.app; running: $(pgrep -x Pairclock | tr '\n' ' ')"
-    [[ "$(pgrep -x Pairclock | wc -l | tr -d ' ')" == "1" ]] || echo "WARNING: expected exactly one Pairclock process"
+    echo "Installed /Applications/Timeglade.app; running: $(pgrep -x Timeglade | tr '\n' ' ')"
+    [[ "$(pgrep -x Timeglade | wc -l | tr -d ' ')" == "1" ]] || echo "WARNING: expected exactly one Timeglade process"
   else
-    echo "Installed /Applications/Pairclock.app (not started; open it from Finder)"
+    echo "Installed /Applications/Timeglade.app (not started; open it from Finder)"
   fi
   if [[ "${SIGNED_ADHOC:-0}" == "1" ]]; then
-    echo "NOTE: signed ad-hoc, so macOS may ask for permissions again. In System Settings, remove any duplicate Pairclock entries."
+    echo "NOTE: signed ad-hoc, so macOS may ask for permissions again. In System Settings, remove any duplicate Timeglade entries."
   fi
 fi

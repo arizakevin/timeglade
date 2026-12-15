@@ -28,7 +28,7 @@ struct GitHubView: View {
             Image(systemName: symbol).font(.system(size: 28)).foregroundStyle(.secondary)
             Text(title).font(.headline)
             Text(text).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).textSelection(.enabled)
-            Text("Pairclock uses the GitHub CLI you're signed in with. It never sees or stores your token.")
+            Text("Timeglade uses the GitHub CLI you're signed in with. It never sees or stores your token.")
                 .font(.system(size: 10)).foregroundStyle(.tertiary).multilineTextAlignment(.center)
             Button(button) { store.loadGitHub(force: true) }.controlSize(.small)
         }

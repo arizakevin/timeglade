@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The one Pairclock view. In the menu-bar popover it is a fixed 380x580 box; "pop out" shows the same view in a
+/// The one Timeglade view. In the menu-bar popover it is a fixed 380x580 box; "pop out" shows the same view in a
 /// resizable window, with room for the extras (all-time period, Pages, longer GitHub lists, tab settings).
 struct MainView: View {
     @ObservedObject var store: Store
@@ -75,7 +75,7 @@ struct MainView: View {
         VStack(spacing: 6) {
             Image(systemName: "externaldrive.badge.exclamationmark").font(.system(size: 26)).foregroundStyle(.secondary)
             Text("No data yet").font(.headline)
-            Text("Tracking starts as soon as Pairclock has\nrun for a couple of minutes.")
+            Text("Tracking starts as soon as Timeglade has\nrun for a couple of minutes.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 160)
@@ -148,7 +148,7 @@ struct MainView: View {
                         Button(store.processing ? "Updating…" : "Update Now") { store.processNow() }.disabled(store.processing)
                         Button("Settings…", action: onSettings).keyboardShortcut(",", modifiers: .command)
                         Divider()
-                        Button("Quit Pairclock") { NSApplication.shared.terminate(nil) }
+                        Button("Quit Timeglade") { NSApplication.shared.terminate(nil) }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 }

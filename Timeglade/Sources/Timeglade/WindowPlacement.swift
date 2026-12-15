@@ -1,6 +1,6 @@
 import AppKit
 
-/// Where Pairclock's windows open. Same rules in every MacUtilities app (see its README, "Window placement"):
+/// Where Timeglade's windows open. Same rules in every MacUtilities app (see its README, "Window placement"):
 /// - Settings and setup: centered on the screen with the pointer, slightly above the middle, every time they open.
 /// - Main windows: keep the size and position the user gave them, unless that spot is off every screen.
 /// - The pop-up stays anchored under the menu-bar icon (StatusItemController), not here.

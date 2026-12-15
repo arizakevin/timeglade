@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "Pairclock",
+    name: "Timeglade",
     platforms: [.macOS(.v14)],
     dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0")],
     targets: [
         .executableTarget(
-            name: "Pairclock",
+            name: "Timeglade",
             dependencies: [.product(name: "Sparkle", package: "Sparkle")],
-            path: "Sources/Pairclock",
+            path: "Sources/Timeglade",
             linkerSettings: [
                 .linkedLibrary("sqlite3"),
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
