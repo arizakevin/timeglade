@@ -2,6 +2,7 @@
 
 Hours per project, split into **active** (you at the keyboard, with a project's window in front) and
 **background** (Claude Code working on a project while you're away or in another app).
+Background time and the Claude Code details only appear if Claude Code has been used on your Mac.
 
 Timeglade is one native macOS menu-bar app. Its only dependency is Sparkle, for updates: no ActivityWatch, no Wakapi, no Python.
 

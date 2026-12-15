@@ -120,7 +120,9 @@ struct SettingsView: View {
                             .disabled(store.processing)
                     }
                 }
-                LabeledContent("Claude Code logs") { Text(claudeText).foregroundStyle(.secondary) }
+                if AppPaths.usesClaudeCode {
+                    LabeledContent("Claude Code logs") { Text(claudeText).foregroundStyle(.secondary) }
+                }
                 LabeledContent("GitHub") { Text(githubText).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
             }
 
@@ -175,7 +177,9 @@ struct SettingsView: View {
 
     static func stops(_ lens: Lens) -> String {
         switch lens {
-        case .projects: "Hiding it stops reading Claude Code logs and building project time. The time in the menu bar goes away."
+        case .projects: AppPaths.usesClaudeCode
+            ? "Hiding it stops reading Claude Code logs and building project time. The time in the menu bar goes away."
+            : "Hiding it stops building project time. The time in the menu bar goes away."
         case .apps: "Hiding it stops counting time per app."
         case .sites: "Hiding it stops reading the browser address bar and refreshing site icons."
         case .pages: "Hiding it stops recording page titles. Shown in the window only."

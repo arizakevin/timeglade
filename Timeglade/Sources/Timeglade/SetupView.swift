@@ -60,8 +60,6 @@ struct SetupView: View {
                     Button("Back") { move(-1) }
                 }
                 Spacer()
-                StepDots(current: model.step)
-                Spacer()
                 switch model.step {
                 case .welcome: Button("Get Started") { move(1) }.keyboardShortcut(.defaultAction)
                 case .done:
@@ -78,6 +76,7 @@ struct SetupView: View {
                 default: Button("Continue") { move(1) }.keyboardShortcut(.defaultAction)
                 }
             }
+            .overlay { StepDots(current: model.step) }   // centered in the window, whatever buttons are beside it
             .padding(16)
         }
         .frame(width: 640, height: 560)
@@ -139,11 +138,9 @@ private struct WelcomeStep: View {
                        subtitle: "Hours per project, counted for you while you work.")
             VStack(alignment: .leading, spacing: 18) {
                 point("keyboard", "Your time at the keyboard",
-                      "When a project's window is in front and you're typing or clicking, that time counts as active.")
-                point("sparkles", "Claude's time in the background",
-                      "When Claude Code works on a project while you're away, that time counts as background. Nothing is counted twice.")
+                      "When a project is in front and you're typing or clicking, its time is counted. Step away and it stops.")
                 point("square.grid.2x2", "Apps, sites and meetings",
-                      "The same samples show time per app, per website and in calls. Private browser windows are never recorded.")
+                      "See the same days by app, by website or in calls. Private browser windows are never recorded.")
                 point("lock", "Stays on this Mac",
                       "Everything is kept in a local database. Window titles are deleted after 30 days.")
             }
@@ -184,7 +181,9 @@ private struct TrackStep: View {
 
     static func what(_ lens: Lens) -> String {
         switch lens {
-        case .projects: "Active and background time per project, from the front window and the Claude Code logs."
+        case .projects: AppPaths.usesClaudeCode
+            ? "Active and background time per project, from the front window and the Claude Code logs."
+            : "Time per project, from the window in front."
         case .apps: "Time at the computer per app."
         case .sites: "Time per website, from the browser's address bar."
         case .pages: "Time per page title (in the window)."

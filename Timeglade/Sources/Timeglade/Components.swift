@@ -99,6 +99,9 @@ struct ProjectRow: View {
     /// Window only: spell out active / background / Claude time under the name.
     var detailed = false
 
+    /// Background time only exists with Claude Code.
+    private var showsBackground: Bool { AppPaths.usesClaudeCode || project.background > 0 }
+
     var body: some View {
         VStack(spacing: 5) {
             HStack(spacing: 10) {
@@ -108,7 +111,7 @@ struct ProjectRow: View {
                 Text(Fmt.duration(project.total)).font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
             }
             SplitBar(active: project.active, background: project.background, scale: scale)
-            if detailed {
+            if detailed && showsBackground {
                 HStack(spacing: 12) {
                     Text("Active \(Fmt.duration(project.active, empty: "0m"))").foregroundStyle(Theme.active)
                     Text("Background \(Fmt.duration(project.background, empty: "0m"))").foregroundStyle(Theme.background)
@@ -118,7 +121,9 @@ struct ProjectRow: View {
                 .font(.system(size: 10))
             }
         }
-        .help("Active \(Fmt.duration(project.active)) · Background \(Fmt.duration(project.background)) · Claude worked \(Fmt.duration(project.agent))")
+        .help(showsBackground
+              ? "Active \(Fmt.duration(project.active)) · Background \(Fmt.duration(project.background)) · Claude worked \(Fmt.duration(project.agent))"
+              : Fmt.duration(project.total))
     }
 }
 
@@ -151,8 +156,12 @@ struct TotalsHeader: View {
                 }
             }
             HStack(spacing: 14) {
-                LegendDot(color: Theme.active, text: "Active \(Fmt.duration(summary.active, empty: "0m"))")
-                LegendDot(color: Theme.background, text: "Background \(Fmt.duration(summary.background, empty: "0m"))")
+                if AppPaths.usesClaudeCode || summary.background > 0 {
+                    LegendDot(color: Theme.active, text: "Active \(Fmt.duration(summary.active, empty: "0m"))")
+                    LegendDot(color: Theme.background, text: "Background \(Fmt.duration(summary.background, empty: "0m"))")
+                } else {
+                    LegendDot(color: Theme.active, text: "On your projects")
+                }
             }
         }
     }

@@ -23,4 +23,9 @@ enum AppPaths {
         }
         return roots
     }
+
+    /// Whether Claude Code has been used on this Mac. Without it, the app doesn't mention Claude or background time.
+    /// Checked once per launch.
+    static let usesClaudeCode = claudeLogRoots(extra: EngineConfig.load().claudeLogDirs)
+        .contains { FileManager.default.fileExists(atPath: $0.path) }
 }
