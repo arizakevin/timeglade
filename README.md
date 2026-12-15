@@ -2,7 +2,7 @@
 
 # Pairclock
 
-Hours per project, yours and Claude Code’s, counted apart.
+A small, automatic time tracker for the Mac menu bar.
 
 Free and open source, for macOS 14 or later. No accounts and no analytics. [See it in action](https://www.chelonelabs.xyz/tools/pairclock).
 
@@ -16,6 +16,7 @@ Free and open source, for macOS 14 or later. No accounts and no analytics. [See 
 - **Click** the icon to see today, this week, this month or this year.
 - **Switch tabs** to see your time by project, app, site or meeting, or your GitHub activity.
 - **Use profiles** to keep work and personal time apart.
+- **If you use Claude Code**, the time it works while you’re away is counted separately.
 
 Pairclock asks for Accessibility access to read window titles, which is how it tells projects and sites apart. Without it, time is counted by app only. Private browser windows are never recorded, and your history stays on your Mac.
 
