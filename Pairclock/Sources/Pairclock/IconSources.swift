@@ -159,7 +159,7 @@ enum FaviconImporter {
     private static func harvest(file: String, sql: String, offer: (String, Data, Int) -> Void) {
         let fm = FileManager.default
         guard fm.fileExists(atPath: file) else { return }
-        let tmp = fm.temporaryDirectory.appendingPathComponent("devtime-fav-\(UUID().uuidString)")
+        let tmp = fm.temporaryDirectory.appendingPathComponent("pairclock-fav-\(UUID().uuidString)")
         try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: tmp) }
         let copy = tmp.appendingPathComponent("db.sqlite").path

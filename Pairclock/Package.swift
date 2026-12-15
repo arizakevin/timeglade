@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "DevTime",
+    name: "Pairclock",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "DevTime",
-            path: "Sources/DevTime",
+            name: "Pairclock",
+            path: "Sources/Pairclock",
             linkerSettings: [.linkedLibrary("sqlite3")]
         )
     ]

@@ -5,12 +5,12 @@ import Combine
 /// Plain AppKit entry point: no SwiftUI scene, so macOS never opens a blank Settings window
 /// when the app is launched again while it is already running.
 @main
-enum DevTimeMain {
+enum PairclockMain {
     @MainActor static var delegate: AppDelegate?
 
     @MainActor static func main() {
         let args = CommandLine.arguments
-        // `DevTime --snapshot out.png [day|week|month|year|all] [history]` renders the UI to a PNG and exits.
+        // `Pairclock --snapshot out.png [day|week|month|year|all] [history]` renders the UI to a PNG and exits.
         if let i = args.firstIndex(of: "--snapshot"), args.count > i + 1 {
             let store = Store()
             let period = args.dropFirst(i + 2).compactMap { Period(rawValue: $0) }.first ?? .week
@@ -42,7 +42,7 @@ enum DevTimeMain {
                                                 targetDescriptor: NSAppleEventDescriptor(processIdentifier: other.processIdentifier),
                                                 returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
             _ = try? reopen.sendEvent(options: [.noReply], timeout: 2)
-            Log.app.notice("Another DevTime (pid \(other.processIdentifier)) is running; handed over and quit")
+            Log.app.notice("Another Pairclock (pid \(other.processIdentifier)) is running; handed over and quit")
             exit(0)
         }
 
@@ -72,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let launchedAtLogin = Self.wasLaunchedAsLoginItem()
-        Log.app.notice("DevTime launched \(launchedAtLogin ? "at login" : "by hand", privacy: .public)")
+        Log.app.notice("Pairclock launched \(launchedAtLogin ? "at login" : "by hand", privacy: .public)")
         let engine = Engine()
         let store = Store(engine: engine)
         self.engine = engine
@@ -115,8 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             controller?.setTitle(store?.todayText ?? "")
         }.store(in: &bag)
 
-        // Developer check: DEVTIME_DEBUG_OPEN=<tab> opens the window on that tab at launch (used to measure CPU per tab).
-        if let name = ProcessInfo.processInfo.environment["DEVTIME_DEBUG_OPEN"], let lens = Lens(rawValue: name) {
+        // Developer check: PAIRCLOCK_DEBUG_OPEN=<tab> opens the window on that tab at launch (used to measure CPU per tab).
+        if let name = ProcessInfo.processInfo.environment["PAIRCLOCK_DEBUG_OPEN"], let lens = Lens(rawValue: name) {
             store.lens = lens
             DispatchQueue.main.async { [weak self] in self?.openWindow() }
         } else if !launchedAtLogin {
@@ -130,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    /// Opening DevTime again (Finder, Spotlight, Dock icon) shows the window, or setup if it never ran.
+    /// Opening Pairclock again (Finder, Spotlight, Dock icon) shows the window, or setup if it never ran.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showMainOrSetup()
         return false
@@ -140,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if SetupModel.isCompleted { openWindow() } else { setup?.show() }
     }
 
-    /// Run Setup Again: clear the screen of DevTime's other windows first, so setup stands alone.
+    /// Run Setup Again: clear the screen of Pairclock's other windows first, so setup stands alone.
     private func openSetup() {
         controller?.closePopover()
         settings?.close()
@@ -171,12 +171,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.titlebarAppearsTransparent = true
             w.isOpaque = false
             w.backgroundColor = .clear
-            w.title = "DevTime"
+            w.title = "Pairclock"
             w.isReleasedWhenClosed = false
             w.delegate = self
             // Restore where the user left it; the first time, center on the screen they are working on.
-            if !w.setFrameUsingName("DevTimeWindow") { WindowPlacement.center(w) }
-            w.setFrameAutosaveName("DevTimeWindow")
+            if !w.setFrameUsingName("PairclockWindow") { WindowPlacement.center(w) }
+            w.setFrameAutosaveName("PairclockWindow")
             historyWindow = w
         }
         if let historyWindow { WindowPlacement.keepOnScreen(historyWindow) }
@@ -190,7 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in self?.updateActivationPolicy() }
     }
 
-    /// Dock icon and menu bar only while one of DevTime's windows is open; otherwise a menu-bar-only app.
+    /// Dock icon and menu bar only while one of Pairclock's windows is open; otherwise a menu-bar-only app.
     func updateActivationPolicy() {
         let anyWindow = (historyWindow?.isVisible ?? false) || (settings?.isVisible ?? false) || (setup?.isVisible ?? false)
         NSApp.setActivationPolicy(anyWindow ? .regular : .accessory)
@@ -203,9 +203,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide DevTime", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Hide Pairclock", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit DevTime", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit Pairclock", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let appItem = NSMenuItem()
         appItem.submenu = appMenu
         mainMenu.addItem(appItem)
@@ -231,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let windowMenu = NSMenu(title: "Window")
         windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windowMenu.addItem(.separator())
-        windowMenu.addItem(withTitle: "DevTime", action: #selector(openWindow), keyEquivalent: "0").target = self
+        windowMenu.addItem(withTitle: "Pairclock", action: #selector(openWindow), keyEquivalent: "0").target = self
         let windowItem = NSMenuItem()
         windowItem.submenu = windowMenu
         mainMenu.addItem(windowItem)
@@ -246,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let store, let controller else { return menu }
         menu.addItem(.header("Today: \(store.todayText)"))
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem("Open DevTime") { controller.showPopover() })
+        menu.addItem(ClosureMenuItem("Open Pairclock") { controller.showPopover() })
         menu.addItem(ClosureMenuItem("Open in Window") { [weak self] in self?.openWindow() })
 
         let periods = NSMenu()
@@ -274,7 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(ClosureMenuItem(store.processing ? "Updating…" : "Update Now", enabled: !store.processing) { store.processNow() })
         menu.addItem(ClosureMenuItem("Settings…", key: ",") { [weak self] in self?.openSettings() })
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem("Quit DevTime", key: "q") { NSApp.terminate(nil) })
+        menu.addItem(ClosureMenuItem("Quit Pairclock", key: "q") { NSApp.terminate(nil) })
         return menu
     }
 }

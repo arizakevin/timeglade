@@ -63,7 +63,7 @@ struct SetupView: View {
                 switch model.step {
                 case .welcome: Button("Get Started") { move(1) }.keyboardShortcut(.defaultAction)
                 case .done:
-                    Button("Open DevTime") {
+                    Button("Open Pairclock") {
                         model.markCompleted()
                         close()
                         openWindow()
@@ -133,7 +133,7 @@ private func point(_ symbol: String, _ title: String, _ text: String) -> some Vi
 private struct WelcomeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            StepHeader(symbol: "timer", title: "Welcome to DevTime",
+            StepHeader(symbol: "timer", title: "Welcome to Pairclock",
                        subtitle: "Hours per project, counted for you while you work.")
             VStack(alignment: .leading, spacing: 18) {
                 point("keyboard", "Your time at the keyboard",
@@ -155,7 +155,7 @@ private struct TrackStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StepHeader(symbol: "slider.horizontal.3", title: "What to track",
-                       subtitle: "Each tab has its own data source. Turn off what you don't need and DevTime stops collecting it. You can change this later in Settings.",
+                       subtitle: "Each tab has its own data source. Turn off what you don't need and Pairclock stops collecting it. You can change this later in Settings.",
                        compact: true)
             ScrollView {
                 VStack(spacing: 6) {
@@ -201,22 +201,22 @@ private struct PermissionsStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StepHeader(symbol: "checklist", title: "Permissions",
-                       subtitle: "DevTime checks each one and ticks it when it's on.", compact: true)
+                       subtitle: "Pairclock checks each one and ticks it when it's on.", compact: true)
             VStack(spacing: 6) {
                 item(on: accessibility, symbol: "macwindow", title: "Window titles (Accessibility)",
-                     reason: "Lets DevTime read the front window's title and address, to tell projects and sites apart. Without it time is matched by app only.") {
+                     reason: "Lets Pairclock read the front window's title and address, to tell projects and sites apart. Without it time is matched by app only.") {
                     Button("Open Settings") { model.store.grantAccessibility() }
                 }
                 item(on: iconVisible, symbol: "menubar.rectangle", title: "Menu bar icon",
-                     reason: "DevTime's \(Image(systemName: "timer")) icon and today's time. If macOS hid it, allow DevTime in Menu Bar settings.") {
+                     reason: "Pairclock's \(Image(systemName: "timer")) icon and today's time. If macOS hid it, allow Pairclock in Menu Bar settings.") {
                     Button("Open Settings") { SystemSettings.open(SystemSettings.menuBar) }
                 }
                 item(on: launchAtLogin, symbol: "power", title: "Launch at login",
-                     reason: "Tracking only runs while DevTime is open, so start it after every restart.", alwaysShowsActions: true) {
+                     reason: "Tracking only runs while Pairclock is open, so start it after every restart.", alwaysShowsActions: true) {
                     Toggle("", isOn: Binding(get: { launchAtLogin }, set: setLaunchAtLogin)).toggleStyle(.switch).labelsHidden()
                 }
             }
-            Text("If Window titles stays unticked after you turn DevTime on, quit and reopen DevTime.")
+            Text("If Window titles stays unticked after you turn Pairclock on, quit and reopen Pairclock.")
                 .font(.caption).foregroundStyle(.secondary)
                 .padding(.top, 12)
         }
@@ -271,14 +271,14 @@ private struct DoneStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StepHeader(symbol: "checkmark.seal", title: "You're set",
-                       subtitle: "DevTime is tracking now. Ways to see your time:")
+                       subtitle: "Pairclock is tracking now. Ways to see your time:")
             VStack(alignment: .leading, spacing: 18) {
                 point("timer", "Click the menu bar icon", "Today's time is next to it. Click for the week by project; right-click for more.")
                 if panelOn {
                     point("command", "Press \(panelKeys), from any app", "Opens or closes the same panel, even when the icon is hidden behind the notch.")
                 }
                 if windowOn {
-                    point("macwindow", "Press \(windowKeys), from any app", "Opens the DevTime window, with all-time totals and the Pages tab.")
+                    point("macwindow", "Press \(windowKeys), from any app", "Opens the Pairclock window, with all-time totals and the Pages tab.")
                 }
             }
             Text("Change or turn off these shortcuts in Settings › Keyboard Shortcuts (⌘,). You can run this setup again from Settings too.")
@@ -314,7 +314,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
             model.statusItemVisible = statusItemVisible
             let view = SetupView(model: model, openWindow: openWindow, close: { [weak self] in self?.window?.close() })
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "Set Up DevTime"
+            window.title = "Set Up Pairclock"
             window.styleMask = [.titled, .closable, .fullSizeContentView]
             window.titlebarAppearsTransparent = true
             window.isReleasedWhenClosed = false

@@ -1,6 +1,6 @@
 import Foundation
 
-/// `DevTime --test-periods`: checks PeriodRange on fixed dates in both modes. Exits 1 if any check fails.
+/// `Pairclock --test-periods`: checks PeriodRange on fixed dates in both modes. Exits 1 if any check fails.
 enum PeriodTest {
     static func run() -> Bool {
         var cal = Calendar(identifier: .gregorian)

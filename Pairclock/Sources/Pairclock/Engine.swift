@@ -2,22 +2,22 @@ import Foundation
 import AppKit
 
 /// The native tracker. Every 5 s it notes the front app, window and idle time; every minute it reads new
-/// Claude Code log entries and turns the last few minutes into 30-second ticks stored in devtime.db.
+/// Claude Code log entries and turns the last few minutes into 30-second ticks stored in pairclock.db.
 final class Engine: @unchecked Sendable {
-    static let settle: Double = Double(ProcessInfo.processInfo.environment["DEVTIME_SETTLE"] ?? "") ?? 120   // wait for logs to catch up before finalizing a tick
+    static let settle: Double = Double(ProcessInfo.processInfo.environment["PAIRCLOCK_SETTLE"] ?? "") ?? 120   // wait for logs to catch up before finalizing a tick
     static let sampleEvery: TimeInterval = 5
     static let processEvery: TimeInterval = 60
 
     private(set) var config: EngineConfig
     private var resolver: ProjectResolver
-    private let queue = DispatchQueue(label: "devtime.engine", qos: .utility)
+    private let queue = DispatchQueue(label: "pairclock.engine", qos: .utility)
     private var db: Database?
     private var buffer: [Sample] = []
     private let lock = NSLock()
     private var _lastSampleAt: Date?
     private var lastResolverRefresh = Date()
     private var timers: [Timer] = []
-    private let sampleQueue = DispatchQueue(label: "devtime.sample", qos: .utility)
+    private let sampleQueue = DispatchQueue(label: "pairclock.sample", qos: .utility)
     private var sampleTimer: DispatchSourceTimer?
 
     /// Called on the main thread after each processing pass.

@@ -1,7 +1,7 @@
 import Foundation
 import AppKit
 
-/// Developer checks against the old Python engine's database. Run with DEVTIME_DATA_DIR pointing at an empty folder.
+/// Developer checks against the old Python engine's database. Run with PAIRCLOCK_DATA_DIR pointing at an empty folder.
 enum SelfTest {
     private static func arg(_ name: String, _ args: [String]) -> String? {
         args.firstIndex(of: name).flatMap { args.count > $0 + 1 ? args[$0 + 1] : nil }
@@ -80,7 +80,7 @@ enum SelfTest {
                 }
             }
         }
-        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("devtime-icons-test")
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("pairclock-icons-test")
         try? FileManager.default.removeItem(at: tmp)
         let n = FaviconImporter.run(into: tmp)
         let files = ((try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? []).sorted()
@@ -88,7 +88,7 @@ enum SelfTest {
         try? FileManager.default.removeItem(at: tmp)
     }
 
-    /// Recomputes the usage rollup from the samples in DEVTIME_DATA_DIR and prints the top apps, sites and pages.
+    /// Recomputes the usage rollup from the samples in PAIRCLOCK_DATA_DIR and prints the top apps, sites and pages.
     static func rollup() {
         guard let db = Database(path: AppPaths.database, readOnly: false) else { print("cannot open db"); return }
         db.createSchema()
@@ -115,7 +115,7 @@ enum SelfTest {
         }
     }
 
-    /// Runs the real engine for N seconds, then prints what it recorded. Use DEVTIME_SETTLE=5 for quick results.
+    /// Runs the real engine for N seconds, then prints what it recorded. Use PAIRCLOCK_SETTLE=5 for quick results.
     static func live(_ args: [String]) {
         let seconds = Double(arg("--test-live", args) ?? "") ?? 40
         let engine = Engine()

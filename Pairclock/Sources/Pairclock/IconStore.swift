@@ -18,7 +18,7 @@ final class IconStore: ObservableObject {
     private var projectImages: [String: NSImage] = [:]
     private var projectMissing: Set<String> = []
     private var projectRequested: Set<String> = []
-    private let queue = DispatchQueue(label: "devtime.icons", qos: .utility)
+    private let queue = DispatchQueue(label: "pairclock.icons", qos: .utility)
     private var timer: Timer?
 
     private var sitesDir: URL { AppPaths.dataDir.appendingPathComponent("icons/sites") }

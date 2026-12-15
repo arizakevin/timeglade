@@ -34,7 +34,7 @@ enum GitHubState {
     case failed(String)
 }
 
-/// Reads your GitHub activity through the GitHub CLI (`gh`) you are already signed in with. DevTime never sees or
+/// Reads your GitHub activity through the GitHub CLI (`gh`) you are already signed in with. Pairclock never sees or
 /// stores a token; `gh` talks to api.github.com on your behalf.
 enum GitHubClient {
     static var ghPath: String? {

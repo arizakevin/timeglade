@@ -13,7 +13,7 @@ enum GlobalShortcut: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .panel: "Open or close the menu-bar panel"
-        case .window: "Open the DevTime window"
+        case .window: "Open the Pairclock window"
         }
     }
 

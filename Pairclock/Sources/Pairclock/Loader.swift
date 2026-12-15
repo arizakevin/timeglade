@@ -1,6 +1,6 @@
 import Foundation
 
-/// Turns rows in devtime.db into per-period summaries.
+/// Turns rows in pairclock.db into per-period summaries.
 /// ticks = one row per 30 s of attributed time; spans = Claude Code working periods.
 struct Loader {
     static let tickSeconds: TimeInterval = 30

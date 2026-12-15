@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// The one Settings window (⌘,): General, Keyboard Shortcuts, then DevTime's own sections, then Quit.
+/// The one Settings window (⌘,): General, Keyboard Shortcuts, then Pairclock's own sections, then Quit.
 struct SettingsView: View {
     @ObservedObject var store: Store
     let shortcuts: ShortcutCenter
@@ -22,7 +22,7 @@ struct SettingsView: View {
                 Toggle("Launch at login", isOn: Binding(get: { loginStatus == .enabled }, set: setLaunchAtLogin))
                 if loginStatus == .requiresApproval {
                     HStack {
-                        Text("Approve DevTime in Login Items to finish.").font(.caption).foregroundStyle(.secondary)
+                        Text("Approve Pairclock in Login Items to finish.").font(.caption).foregroundStyle(.secondary)
                         Spacer()
                         Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
                     }
@@ -36,15 +36,15 @@ struct SettingsView: View {
                 } label: {
                     Text("Window titles (Accessibility)")
                     Text(accessibility
-                         ? "DevTime reads the front window's title and address to tell projects and sites apart."
-                         : "Turn on DevTime under Accessibility. Until then time is matched by app only.")
+                         ? "Pairclock reads the front window's title and address to tell projects and sites apart."
+                         : "Turn on Pairclock under Accessibility. Until then time is matched by app only.")
                 }
                 if !iconVisible {
                     LabeledContent {
                         Button("Open Settings") { SystemSettings.open(SystemSettings.menuBar) }
                     } label: {
                         Text("Menu bar icon is hidden")
-                        Text("macOS is hiding DevTime's icon. Allow it in Menu Bar settings, or use the shortcut below.")
+                        Text("macOS is hiding Pairclock's icon. Allow it in Menu Bar settings, or use the shortcut below.")
                     }
                 }
                 Picker(selection: $store.periodMode) {
@@ -64,8 +64,8 @@ struct SettingsView: View {
                 ForEach(GlobalShortcut.allCases) { shortcut in
                     ShortcutRow(shortcut: shortcut, center: shortcuts)
                 }
-                Toggle("Show shortcut hints in DevTime", isOn: $showHints)
-                DisclosureGroup("Inside DevTime") {
+                Toggle("Show shortcut hints in Pairclock", isOn: $showHints)
+                DisclosureGroup("Inside Pairclock") {
                     Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                         ForEach(Self.appShortcuts, id: \.0) { keys, action in
                             GridRow {
@@ -132,12 +132,12 @@ struct SettingsView: View {
             } header: {
                 Text("Data")
             } footer: {
-                Text("Project rules (config.json) say which folders are projects and which window titles count for each. DevTime reloads them every 10 minutes.")
+                Text("Project rules (config.json) say which folders are projects and which window titles count for each. Pairclock reloads them every 10 minutes.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
             Section {
-                Button("Quit DevTime") { NSApp.terminate(nil) }
+                Button("Quit Pairclock") { NSApp.terminate(nil) }
             }
         }
         .formStyle(.grouped)
@@ -159,7 +159,7 @@ struct SettingsView: View {
     static let appShortcuts: [(String, String)] = [
         ("⌘,", "Settings"),
         ("⌘W", "Close the window"),
-        ("⌘Q", "Quit DevTime"),
+        ("⌘Q", "Quit Pairclock"),
         ("Esc", "Close the menu-bar panel"),
     ]
 
@@ -273,7 +273,7 @@ final class SettingsWindowController {
             let hosting = NSHostingController(rootView: makeView())
             hosting.sizingOptions = []          // the window decides the height, not the (long) form
             let window = NSWindow(contentViewController: hosting)
-            window.title = "DevTime Settings"
+            window.title = "Pairclock Settings"
             window.styleMask = [.titled, .closable, .resizable]
             window.contentMinSize = NSSize(width: 480, height: 320)
             window.contentMaxSize = NSSize(width: 480, height: 10_000)
