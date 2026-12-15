@@ -67,13 +67,21 @@ if (( RELEASE )); then
   for part in "$SPARKLE"/XPCServices/*.xpc "$SPARKLE/Autoupdate" "$SPARKLE/Updater.app" "$APP/Contents/Frameworks/Sparkle.framework" "$APP"; do
     codesign --force --options runtime --timestamp --preserve-metadata=entitlements --sign "$IDENTITY" "$part"
   done
-  ditto -c -k --keepParent "$APP" build/Timeglade.zip
+  ditto -c -k --norsrc --noextattr --keepParent "$APP" build/Timeglade.zip
   xcrun notarytool submit build/Timeglade.zip --keychain-profile chelonelabs-notary --wait
   xcrun stapler staple "$APP"
   # Zip again so the download carries the notarization ticket and opens offline.
   rm build/Timeglade.zip
-  ditto -c -k --keepParent "$APP" build/Timeglade.zip
-  spctl --assess --type execute --verbose=2 "$APP"
+  ditto -c -k --norsrc --noextattr --keepParent "$APP" build/Timeglade.zip
+  # Check the zip the way people open it. With extended attributes in it, Finder leaves stray "._" files inside
+  # Sparkle.framework and macOS calls the app damaged; ditto -x would hide that, so this uses unzip.
+  CHECK=$(mktemp -d)
+  unzip -q build/Timeglade.zip -d "$CHECK"
+  [[ -z "$(find "$CHECK" -name '._*')" ]] || { echo "The zip contains ._ files." >&2; exit 1; }
+  codesign --verify --deep --strict "$CHECK/Timeglade.app"
+  xcrun stapler validate -q "$CHECK/Timeglade.app"
+  spctl --assess --type execute --verbose=2 "$CHECK/Timeglade.app"
+  rm -rf "$CHECK"
   # The update feed, signed with the Chelone Labs key in the login keychain. It goes on the GitHub release, next to the zip.
   SIGNATURE=$(.build/artifacts/sparkle/Sparkle/bin/sign_update --account chelonelabs build/Timeglade.zip)
   cat > build/appcast.xml <<XML
