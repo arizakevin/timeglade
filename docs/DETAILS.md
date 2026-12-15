@@ -104,9 +104,12 @@ Claude Code deletes its old logs. To keep them for longer, set `cleanupPeriodDay
 
 ## Developer checks
 
+Build the app first, then run these from the `Timeglade` folder:
+
 ```bash
-TIMEGLADE_DATA_DIR=/tmp/x Timeglade --test-ingest --compare old.db   # parse all logs, compare with another db
-Timeglade --test-live 40                                           # run the engine for 40 s and print what it recorded
-Timeglade --snapshot out.png week                                  # render the popover to a PNG
-Timeglade --test-periods                                           # check calendar and rolling date ranges
+alias timeglade=build/Timeglade.app/Contents/MacOS/Timeglade
+TIMEGLADE_DATA_DIR=/tmp/x timeglade --test-ingest --compare old.db   # parse all logs, compare with another db
+timeglade --test-live 40                                           # run the engine for 40 s and print what it recorded
+timeglade --snapshot out.png week                                  # render the popover to a PNG
+timeglade --test-periods                                           # check calendar and rolling date ranges
 ```
