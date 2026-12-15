@@ -137,6 +137,17 @@ struct SettingsView: View {
             }
 
             Section {
+                Link("Star Pairclock on GitHub", destination: URL(string: "https://github.com/arizakevin/pairclock")!)
+                Link("Sponsor on GitHub", destination: URL(string: "https://github.com/sponsors/arizakevin")!)
+                Link("Support my work on Ko-fi", destination: URL(string: "https://ko-fi.com/kevinariza")!)
+            } header: {
+                Text("Support")
+            } footer: {
+                Text("Pairclock is free and open source, made by Kevin Ariza.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section {
                 Button("Quit Pairclock") { NSApp.terminate(nil) }
             }
         }

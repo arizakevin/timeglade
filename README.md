@@ -105,3 +105,8 @@ Pairclock --test-periods                                           # check calen
 The first version used ActivityWatch + a Python sync + Wakapi; all of that has been removed.
 `devtime.db` in this folder is the old Python-era copy of the history, kept only as a backup.
 The live database is in `~/Library/Application Support/Pairclock/`.
+
+## Support
+
+Pairclock is free. If you like it, you can star this repository, [sponsor me on GitHub](https://github.com/sponsors/arizakevin) or
+[support my work on Ko-fi](https://ko-fi.com/kevinariza).
