@@ -1,0 +1,146 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.22745,0.24706,0.61961,1.00000",
+          "srgb:0.66275,0.87843,0.76863,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.10980,0.11373,0.34510,1.00000",
+          "srgb:0.30196,0.52157,0.46667,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "front-hill",
+      "layers": [
+        {
+          "image-name": "front-hill.svg",
+          "name": "front-hill",
+          "glass": true,
+          "fill": "none"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.6
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "far-hills",
+      "layers": [
+        {
+          "image-name": "mid-hill.svg",
+          "name": "mid-hill",
+          "glass": true,
+          "fill": "none"
+        },
+        {
+          "image-name": "back-hill.svg",
+          "name": "back-hill",
+          "glass": true,
+          "fill": "none"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "sun-path",
+      "layers": [
+        {
+          "image-name": "sun.svg",
+          "name": "sun",
+          "glass": true,
+          "fill": "none"
+        },
+        {
+          "image-name": "elapsed.svg",
+          "name": "elapsed",
+          "glass": true,
+          "fill": "none"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.2
+      }
+    },
+    {
+      "name": "light",
+      "layers": [
+        {
+          "image-name": "path-track.svg",
+          "name": "path-track",
+          "glass": false,
+          "fill": "none"
+        },
+        {
+          "image-name": "light.svg",
+          "name": "light",
+          "glass": false,
+          "fill": "none"
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

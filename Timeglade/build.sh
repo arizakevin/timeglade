@@ -19,7 +19,7 @@ else
   swift build -c release
   BINARY=.build/release/Timeglade
 fi
-rm -rf "$APP" build/AppIcon.iconset
+rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BINARY" "$APP/Contents/MacOS/Timeglade"
 # SwiftPM marks the app as built with the macOS 14 SDK, and macOS then draws it with that version's look. This
@@ -27,8 +27,14 @@ cp "$BINARY" "$APP/Contents/MacOS/Timeglade"
 xcrun vtool -set-build-version macos 14.0 "$(xcrun --sdk macosx --show-sdk-version)" -replace \
   -output "$APP/Contents/MacOS/Timeglade" "$APP/Contents/MacOS/Timeglade" 2>/dev/null
 
-swift tools/make_icon.swift build/AppIcon.iconset >/dev/null
-iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
+# The app icon is Support/AppIcon.icon; open it in Icon Composer to change it. Compiling it needs Xcode 26 or later.
+# Assets.car has the layers for macOS 26 and flat images for older versions; AppIcon.icns is the old-style copy.
+# The paths are absolute because actool's background helper can keep the folder of an earlier run.
+ICON_LOG=$(xcrun actool "$PWD/Support/AppIcon.icon" --compile "$PWD/$APP/Contents/Resources" --app-icon AppIcon --platform macosx \
+  --minimum-deployment-target 14.0 --output-partial-info-plist "$PWD/build/icon-info.plist" --output-format human-readable-text 2>&1) \
+  && [[ -f "$APP/Contents/Resources/Assets.car" ]] \
+  || { echo "$ICON_LOG" >&2; echo "The app icon did not compile. This needs Xcode 26 or later." >&2; exit 1; }
+rm -f build/icon-info.plist
 
 # Sparkle (automatic updates) travels inside the app.
 mkdir -p "$APP/Contents/Frameworks"
@@ -52,6 +58,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>com.chelonelabs.timeglade</string>
   <key>CFBundleExecutable</key><string>Timeglade</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD</string>

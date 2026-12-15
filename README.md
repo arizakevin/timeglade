@@ -32,7 +32,7 @@ Timeglade asks for Accessibility access to read window titles, which is how it t
 
 ## Build it yourself
 
-You need Xcode.
+You need Xcode 26 or later.
 
 ```bash
 Timeglade/build.sh --install
