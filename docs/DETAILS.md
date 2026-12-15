@@ -3,7 +3,7 @@
 Hours per project, split into **active** (you at the keyboard, with a project's window in front) and
 **background** (Claude Code working on a project while you're away or in another app).
 
-Pairclock is one native macOS menu-bar app. It has no dependencies: no ActivityWatch, no Wakapi, no Python.
+Pairclock is one native macOS menu-bar app. Its only dependency is Sparkle, for updates: no ActivityWatch, no Wakapi, no Python.
 
 ```
 front app + window title + idle time (every 5 s)  ─┐
@@ -66,7 +66,7 @@ Pairclock/build.sh --install             # builds, makes the icon, signs, instal
 Pairclock/build.sh --install --no-open   # same, without starting it (then open it from Finder)
 ```
 
-Logs: `/usr/bin/log show --last 1h --style compact --predicate 'subsystem == "local.pairclock.app"'`
+Logs: `/usr/bin/log show --last 1h --style compact --predicate 'subsystem == "com.chelonelabs.pairclock"'`
 
 The first time you open Pairclock by hand, a short setup window explains what it tracks, lets you turn tabs off,
 and checks the permissions live: **Window titles** (enable Pairclock under System Settings → Privacy & Security →
@@ -80,6 +80,17 @@ keyboard shortcuts, tabs, profiles, live status (window sampling, last update, C
 
 **Shortcuts from any app:** ⌃⌥⌘T opens or closes the menu-bar panel, ⌃⌥⇧⌘T opens the window. Each can be
 changed or turned off in Settings, which also warns when another app already uses the combination.
+
+## Updates
+
+The downloaded app checks GitHub for a new version once a day, using [Sparkle](https://sparkle-project.org). You can turn that off in About, or check by hand from the menu. Nothing about you or your Mac is sent with the check. Copies you build yourself don't check.
+
+## Releasing
+
+`Pairclock/build.sh --release` builds for Apple silicon and Intel, signs with the Developer ID certificate, sends the
+app to Apple for notarization, and writes `build/Pairclock.zip`, the update feed `build/appcast.xml` and the Homebrew cask `build/pairclock.rb`. It needs a
+`notarytool` keychain profile named `chelonelabs-notary`. Raise `VERSION` and `BUILD` in the script first, and publish
+the zip and the feed as release `v` + `VERSION`.
 
 ## Where things live
 

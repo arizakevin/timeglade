@@ -15,6 +15,7 @@ enum About {
 
 struct AboutView: View {
     var icon: NSImage = NSApp.applicationIconImage
+    @State private var checksForUpdates = true
 
     var body: some View {
         Form {
@@ -29,6 +30,11 @@ struct AboutView: View {
                     }
                 }
                 .padding(.vertical, 4)
+                if Updater.shared.isAvailable {
+                    Toggle("Check for updates automatically", isOn: $checksForUpdates)
+                        .onChange(of: checksForUpdates) { Updater.shared.automaticallyChecks = checksForUpdates }
+                    Button("Check for Updates…") { Updater.shared.checkForUpdates() }
+                }
             }
 
             Section("Enjoying \(About.name)?") {
@@ -63,6 +69,7 @@ struct AboutView: View {
         .formStyle(.grouped)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
+        .onAppear { if Updater.shared.isAvailable { checksForUpdates = Updater.shared.automaticallyChecks } }
     }
 
     private func link(_ title: String, _ symbol: String, _ address: String) -> some View {

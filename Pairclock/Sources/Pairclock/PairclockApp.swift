@@ -68,7 +68,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var bag = Set<AnyCancellable>()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        Self.migrateLegacySettings()
         GlobalShortcut.registerDefaults()
+    }
+
+    /// Settings from before the bundle ID changed (2026-12) are copied over once. Setup is not marked as done:
+    /// macOS sees a new app, so window titles and launch at login have to be allowed again.
+    private static func migrateLegacySettings() {
+        let defaults = UserDefaults.standard
+        let marker = "migratedFromLegacyID"
+        guard !defaults.bool(forKey: marker) else { return }
+        if let old = defaults.persistentDomain(forName: "local.pairclock.app") {
+            for (key, value) in old where key != SetupModel.completedKey && defaults.object(forKey: key) == nil {
+                defaults.set(value, forKey: key)
+            }
+            Log.app.notice("Carried over settings from the previous bundle ID")
+        }
+        defaults.set(true, forKey: marker)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -80,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         self.store = store
         engine.start()
         IconStore.shared.start()
+        Updater.shared.start()
 
         let controller = StatusItemController(
             symbol: "timer", title: " " + store.todayText, size: NSSize(width: 380, height: 580),
@@ -295,6 +312,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(ClosureMenuItem(store.processing ? "Updating…" : "Update Now", enabled: !store.processing) { store.processNow() })
         menu.addItem(ClosureMenuItem("Settings…", key: ",") { [weak self] in self?.openSettings() })
         menu.addItem(ClosureMenuItem("About Pairclock") { [weak self] in self?.openAbout() })
+        if Updater.shared.isAvailable {
+            menu.addItem(ClosureMenuItem("Check for Updates…") { Updater.shared.checkForUpdates() })
+        }
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem("Quit Pairclock", key: "q") { NSApp.terminate(nil) })
         return menu
