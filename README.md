@@ -11,6 +11,12 @@ Free and open source, for macOS 14 or later. No accounts and no analytics. [See 
 1. Download [Pairclock.zip](https://github.com/arizakevin/pairclock/releases/latest/download/Pairclock.zip) and unzip it.
 2. Move Pairclock to your Applications folder and open it.
 
+Or with [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask arizakevin/tap/pairclock
+```
+
 ## Use
 
 - **Click** the icon to see today, this week, this month or this year.

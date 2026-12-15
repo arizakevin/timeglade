@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var store: Store?
     private var controller: StatusItemController?
     private var historyWindow: NSWindow?
+    private var aboutWindow: NSWindow?
     private var shortcuts: ShortcutCenter?
     private var settings: SettingsWindowController?
     private var setup: SetupWindowController?
@@ -99,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let settings = SettingsWindowController { [weak self, weak controller] in
             SettingsView(store: store, shortcuts: shortcuts,
                          openSetup: { self?.openSetup() },
+                         openAbout: { self?.openAbout() },
                          statusItemVisible: { controller?.isStatusItemVisible ?? false })
         }
         settings.onVisibilityChange = { [weak self] in self?.updateActivationPolicy() }
@@ -159,6 +161,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settings?.show()
     }
 
+    @objc func openAbout() {
+        controller?.closePopover()
+        if aboutWindow == nil {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: AboutView()))
+            w.title = "About Pairclock"
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            w.delegate = self
+            WindowPlacement.center(w)
+            aboutWindow = w
+        }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        aboutWindow?.makeKeyAndOrderFront(nil)
+    }
+
     /// The same view as the popover, in a resizable window.
     @objc func openWindow() {
         guard let store else { return }
@@ -193,6 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Dock icon and menu bar only while one of Pairclock's windows is open; otherwise a menu-bar-only app.
     func updateActivationPolicy() {
         let anyWindow = (historyWindow?.isVisible ?? false) || (settings?.isVisible ?? false) || (setup?.isVisible ?? false)
+            || (aboutWindow?.isVisible ?? false)
         NSApp.setActivationPolicy(anyWindow ? .regular : .accessory)
     }
 
@@ -201,6 +220,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let mainMenu = NSMenu()
 
         let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About Pairclock", action: #selector(openAbout), keyEquivalent: "").target = self
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide Pairclock", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
@@ -273,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem(store.processing ? "Updating…" : "Update Now", enabled: !store.processing) { store.processNow() })
         menu.addItem(ClosureMenuItem("Settings…", key: ",") { [weak self] in self?.openSettings() })
+        menu.addItem(ClosureMenuItem("About Pairclock") { [weak self] in self?.openAbout() })
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem("Quit Pairclock", key: "q") { NSApp.terminate(nil) })
         return menu

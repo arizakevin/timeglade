@@ -7,6 +7,7 @@ struct SettingsView: View {
     @ObservedObject var store: Store
     let shortcuts: ShortcutCenter
     let openSetup: () -> Void
+    let openAbout: () -> Void
     /// Whether the menu-bar icon is on screen (set by the app delegate).
     let statusItemVisible: () -> Bool
 
@@ -137,13 +138,11 @@ struct SettingsView: View {
             }
 
             Section {
-                Link("Star Pairclock on GitHub", destination: URL(string: "https://github.com/arizakevin/pairclock")!)
-                Link("Sponsor on GitHub", destination: URL(string: "https://github.com/sponsors/arizakevin")!)
-                Link("Support my work on Ko-fi", destination: URL(string: "https://ko-fi.com/kevinariza")!)
+                Button("About Pairclock…", action: openAbout)
             } header: {
-                Text("Support")
+                Text("About and Support")
             } footer: {
-                Text("Pairclock is free and open source, made by Kevin Ariza.")
+                Text("Help, the website and ways to support Pairclock. It’s free and open source, made by Kevin Ariza.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
