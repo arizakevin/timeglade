@@ -4,6 +4,8 @@
 
 A small, automatic time tracker for the Mac menu bar.
 
+It’s a personal tool for seeing where your own time goes. It isn’t made for tracking employees or billing clients: there are no teams, timesheets or invoices.
+
 Free and open source, for macOS 14 or later. No accounts and no analytics. [See it in action](https://www.chelonelabs.xyz/tools/timeglade).
 
 ## Install
