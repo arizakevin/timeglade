@@ -76,15 +76,20 @@ The build signs with your Apple Development identity, so the permission survives
 
 Opening Timeglade by hand (Finder, Spotlight) shows its window; a launch at login stays in the menu bar.
 
-**Settings** (⌘, or the gear / ⋯ / right-click menus): Launch at login, window-title permission, Run Setup Again…,
-keyboard shortcuts, tabs, profiles, live status (window sampling, last update, Claude logs, GitHub) and the data folder.
+**Settings** (⌘, or the gear / ⋯ / right-click menus) has six tabs:
+- **General**: Launch at login, window-title permission, calendar or rolling periods, Run Setup Again…
+- **Tracking**: which tabs Timeglade shows, and so what it records.
+- **Profiles**: the active profile, new ones and deleting them.
+- **Shortcuts**: the shortcuts that work from any app, and the ones inside Timeglade.
+- **Data**: live status (window sampling, last update, Claude logs, GitHub), the data folder and the project rules.
+- **About**: version, updates, support and help.
 
 **Shortcuts from any app:** ⌃⌥⌘T opens or closes the menu-bar panel, ⌃⌥⇧⌘T opens the window. Each can be
 changed or turned off in Settings, which also warns when another app already uses the combination.
 
 ## Updates
 
-The downloaded app checks GitHub for a new version once a day, using [Sparkle](https://sparkle-project.org). You can turn that off in About, or check by hand from the menu. Nothing about you or your Mac is sent with the check. Copies you build yourself don't check.
+The downloaded app checks GitHub for a new version once a day, using [Sparkle](https://sparkle-project.org). You can turn that off in Settings › About, or check by hand from the menu. Nothing about you or your Mac is sent with the check. Copies you build yourself don't check.
 
 ## Releasing
 
@@ -112,5 +117,6 @@ alias timeglade=build/Timeglade.app/Contents/MacOS/Timeglade
 TIMEGLADE_DATA_DIR=/tmp/x timeglade --test-ingest --compare old.db   # parse all logs, compare with another db
 timeglade --test-live 40                                           # run the engine for 40 s and print what it recorded
 timeglade --snapshot out.png week                                  # render the popover to a PNG
+timeglade --snapshot-settings /tmp/settings                         # capture each Settings tab (needs Screen Recording; the folder must exist)
 timeglade --test-periods                                           # check calendar and rolling date ranges
 ```

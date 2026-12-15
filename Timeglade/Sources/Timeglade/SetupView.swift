@@ -285,7 +285,7 @@ private struct DoneStep: View {
                     point("macwindow", "Press \(windowKeys), from any app", "Opens the Timeglade window, with all-time totals and the Pages tab.")
                 }
             }
-            Text("Change or turn off these shortcuts in Settings › Keyboard Shortcuts (⌘,). You can run this setup again from Settings too.")
+            Text("Change or turn off these shortcuts in Settings › Shortcuts (⌘,). You can run this setup again from Settings too.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 24)

@@ -154,7 +154,7 @@ struct GlobalShortcutHint: View {
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .help("Change these in Settings › Keyboard Shortcuts")
+                .help("Change these in Settings › Shortcuts")
         }
     }
 }

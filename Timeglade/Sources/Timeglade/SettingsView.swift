@@ -2,12 +2,38 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// The one Settings window (⌘,): General, Keyboard Shortcuts, then Timeglade's own sections, then Quit.
+enum SettingsTab: Int, CaseIterable {
+    case general, tracking, profiles, shortcuts, data, about
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .tracking: "Tracking"
+        case .profiles: "Profiles"
+        case .shortcuts: "Shortcuts"
+        case .data: "Data"
+        case .about: "About"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .tracking: "checklist"
+        case .profiles: "person.crop.circle"
+        case .shortcuts: "keyboard"
+        case .data: "externaldrive"
+        case .about: "info.circle"
+        }
+    }
+}
+
+/// One tab of the Settings window (⌘,): toolbar tabs, like Sitekeep's and Chocolate's, each a short grouped form.
 struct SettingsView: View {
+    let tab: SettingsTab
     @ObservedObject var store: Store
     let shortcuts: ShortcutCenter
     let openSetup: () -> Void
-    let openAbout: () -> Void
     /// Whether the menu-bar icon is on screen (set by the app delegate).
     let statusItemVisible: () -> Bool
 
@@ -15,157 +41,180 @@ struct SettingsView: View {
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var accessibility = WindowSampler.accessibilityTrusted
     @State private var iconVisible = true
-    @State private var message: String?
 
     var body: some View {
-        Form {
-            Section("General") {
-                Toggle("Launch at login", isOn: Binding(get: { loginStatus == .enabled }, set: setLaunchAtLogin))
-                if loginStatus == .requiresApproval {
-                    HStack {
-                        Text("Approve Timeglade in Login Items to finish.").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
+        switch tab {
+        case .general:
+            Form { generalTab }
+                .formStyle(.grouped)
+                // Re-check while the tab is open, so changes made in System Settings show up on their own.
+                .task {
+                    while !Task.isCancelled {
+                        accessibility = WindowSampler.accessibilityTrusted
+                        loginStatus = SMAppService.mainApp.status
+                        iconVisible = statusItemVisible()
+                        try? await Task.sleep(for: .seconds(1.5))
                     }
                 }
-                LabeledContent {
-                    if accessibility {
-                        Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    } else {
-                        Button("Open Settings") { store.grantAccessibility() }
-                    }
-                } label: {
-                    Text("Window titles (Accessibility)")
-                    Text(accessibility
-                         ? "Timeglade reads the front window's title and address to tell projects and sites apart."
-                         : "Turn on Timeglade under Accessibility. Until then time is matched by app only.")
-                }
-                if !iconVisible {
-                    LabeledContent {
-                        Button("Open Settings") { SystemSettings.open(SystemSettings.menuBar) }
-                    } label: {
-                        Text("Menu bar icon is hidden")
-                        Text("macOS is hiding Timeglade's icon. Allow it in Menu Bar settings, or use the shortcut below.")
-                    }
-                }
-                Picker(selection: $store.periodMode) {
-                    Text("Calendar").tag(PeriodMode.calendar)
-                    Text("Rolling").tag(PeriodMode.rolling)
-                } label: {
-                    Text("Periods")
-                    Text(store.periodMode == .calendar
-                         ? "Week, Month and Year are this week, this month and this year. Compared with the same part of the previous one."
-                         : "Week, Month and Year are the last 7 days, 30 days and 12 months, today included. Compared with the previous 7 days, 30 days or 12 months.")
-                }
-                .pickerStyle(.segmented)
-                Button("Run Setup Again…", action: openSetup)
-            }
+        case .tracking: Form { trackingTab }.formStyle(.grouped)
+        case .profiles: Form { profilesTab }.formStyle(.grouped)
+        case .shortcuts: Form { shortcutsTab }.formStyle(.grouped)
+        case .data:
+            Form { dataTab }
+                .formStyle(.grouped)
+                .onAppear { if store.isVisible(.github), case .idle = store.github { store.loadGitHub() } }
+        case .about: AboutView()
+        }
+    }
 
-            Section("Keyboard Shortcuts") {
-                ForEach(GlobalShortcut.allCases) { shortcut in
-                    ShortcutRow(shortcut: shortcut, center: shortcuts)
-                }
-                Toggle("Show shortcut hints in Timeglade", isOn: $showHints)
-                DisclosureGroup("Inside Timeglade") {
-                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
-                        ForEach(Self.appShortcuts, id: \.0) { keys, action in
-                            GridRow {
-                                Text(keys).monospaced().foregroundStyle(.secondary)
-                                Text(action)
-                            }
-                        }
-                    }
-                    .font(.callout)
-                    .padding(.vertical, 4)
-                }
-            }
+    // MARK: General
 
-            Section {
-                ForEach(Lens.allCases) { lens in
-                    Toggle(isOn: Binding(get: { store.isVisible(lens) }, set: { store.setVisible(lens, $0) })) {
-                        Text(lens.title)
-                        Text(Self.stops(lens))
-                    }
-                    .disabled(store.isVisible(lens) && store.visibleLenses.count == 1)
-                }
-            } header: {
-                Text("Tabs")
-            } footer: {
-                Text("A hidden tab also stops the data only it needs. Data already collected is kept.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-
-            Section("Profiles") {
-                Picker("Tracking as", selection: Binding(get: { store.activeProfile }, set: { store.setActiveProfile($0) })) {
-                    Text("No profile").tag("")
-                    ForEach(store.profiles, id: \.self) { Text($0).tag($0) }
-                }
-                ForEach(store.profiles, id: \.self) { name in
-                    HStack {
-                        Text(name)
-                        Spacer()
-                        Button("Delete…") { if ProfilePrompt.confirmDelete(name) { store.deleteProfile(name) } }
-                            .buttonStyle(.borderless)
-                    }
-                }
-                Button("New Profile…") { if let n = ProfilePrompt.askName() { store.addProfile(n) } }
-            }
-
-            Section("Status") {
-                LabeledContent("Window sampling") { Text(samplingText).foregroundStyle(.secondary) }
-                LabeledContent("Last update") {
-                    HStack {
-                        Text(store.health.lastProcessed.map { Fmt.ago($0) } ?? "Not yet").foregroundStyle(.secondary)
-                        Button(store.processing ? "Updating…" : "Update Now") { store.processNow() }
-                            .disabled(store.processing)
-                    }
-                }
-                if AppPaths.usesClaudeCode {
-                    LabeledContent("Claude Code logs") { Text(claudeText).foregroundStyle(.secondary) }
-                }
-                LabeledContent("GitHub") { Text(githubText).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
-            }
-
-            Section {
+    @ViewBuilder private var generalTab: some View {
+        Section {
+            Toggle("Launch at login", isOn: Binding(get: { loginStatus == .enabled }, set: setLaunchAtLogin))
+            if loginStatus == .requiresApproval {
                 HStack {
-                    Button("Show Data Folder") { NSWorkspace.shared.activateFileViewerSelecting([AppPaths.dataDir]) }
-                    Button("Edit Project Rules") { NSWorkspace.shared.open(AppPaths.config) }
+                    Text("Approve Timeglade in Login Items to finish.").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
                 }
-                if let message { Text(message).font(.callout) }
-            } header: {
-                Text("Data")
-            } footer: {
-                Text("Project rules (config.json) say which folders are projects and which window titles count for each. Timeglade reloads them every 10 minutes.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
-
-            Section {
-                Button("About Timeglade…", action: openAbout)
-            } header: {
-                Text("About and Support")
-            } footer: {
-                Text("Help, the website and ways to support Timeglade. It’s free and open source, made by Kevin Ariza.")
-                    .font(.caption).foregroundStyle(.secondary)
+            LabeledContent {
+                if accessibility {
+                    Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                } else {
+                    Button("Open Settings") { store.grantAccessibility() }
+                }
+            } label: {
+                Text("Window titles (Accessibility)")
+                Text(accessibility
+                     ? "Timeglade reads the front window's title and address to tell projects and sites apart."
+                     : "Turn on Timeglade under Accessibility. Until then time is matched by app only.")
             }
-
-            Section {
-                Button("Quit Timeglade") { NSApp.terminate(nil) }
-            }
-        }
-        .formStyle(.grouped)
-        // The form scrolls inside a window that fits the screen; the window controller sets its height.
-        .frame(width: 480)
-        .frame(minHeight: 320, maxHeight: .infinity)
-        // Re-check while Settings is open, so changes made in System Settings show up on their own.
-        .task {
-            while !Task.isCancelled {
-                accessibility = WindowSampler.accessibilityTrusted
-                loginStatus = SMAppService.mainApp.status
-                iconVisible = statusItemVisible()
-                try? await Task.sleep(for: .seconds(1.5))
+            if !iconVisible {
+                LabeledContent {
+                    Button("Open Settings") { SystemSettings.open(SystemSettings.menuBar) }
+                } label: {
+                    Text("Menu bar icon is hidden")
+                    Text("macOS is hiding Timeglade's icon. Allow it in Menu Bar settings, or open Timeglade with its shortcut.")
+                }
             }
         }
-        .onAppear { if store.isVisible(.github), case .idle = store.github { store.loadGitHub() } }
+
+        Section {
+            Picker(selection: $store.periodMode) {
+                Text("Calendar").tag(PeriodMode.calendar)
+                Text("Rolling").tag(PeriodMode.rolling)
+            } label: {
+                Text("Periods")
+                Text(store.periodMode == .calendar
+                     ? "Week, Month and Year are this week, this month and this year. Compared with the same part of the previous one."
+                     : "Week, Month and Year are the last 7 days, 30 days and 12 months, today included. Compared with the previous 7 days, 30 days or 12 months.")
+            }
+            .pickerStyle(.segmented)
+        }
+
+        Section {
+            Button("Run Setup Again…", action: openSetup)
+            Button("Quit Timeglade") { NSApp.terminate(nil) }
+        }
+    }
+
+    // MARK: Tracking
+
+    @ViewBuilder private var trackingTab: some View {
+        Section {
+            ForEach(Lens.allCases) { lens in
+                Toggle(isOn: Binding(get: { store.isVisible(lens) }, set: { store.setVisible(lens, $0) })) {
+                    Text(lens.title)
+                    Text(Self.stops(lens))
+                }
+                .disabled(store.isVisible(lens) && store.visibleLenses.count == 1)
+            }
+        } header: {
+            Text("Tabs in Timeglade")
+        } footer: {
+            Text("A hidden tab also stops the data only it needs. Data already collected is kept.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: Profiles
+
+    @ViewBuilder private var profilesTab: some View {
+        Section {
+            Picker("Tracking as", selection: Binding(get: { store.activeProfile }, set: { store.setActiveProfile($0) })) {
+                Text("No profile").tag("")
+                ForEach(store.profiles, id: \.self) { Text($0).tag($0) }
+            }
+            ForEach(store.profiles, id: \.self) { name in
+                HStack {
+                    Text(name)
+                    Spacer()
+                    Button("Delete…") { if ProfilePrompt.confirmDelete(name) { store.deleteProfile(name) } }
+                        .buttonStyle(.borderless)
+                }
+            }
+            Button("New Profile…") { if let n = ProfilePrompt.askName() { store.addProfile(n) } }
+        } footer: {
+            Text("Pick a profile to tag the time you record from then on, for example Work or Personal. Every tab can then show one profile.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: Shortcuts
+
+    @ViewBuilder private var shortcutsTab: some View {
+        Section("From Any App") {
+            ForEach(GlobalShortcut.allCases) { shortcut in
+                ShortcutRow(shortcut: shortcut, center: shortcuts)
+            }
+            Toggle("Show shortcut hints in Timeglade", isOn: $showHints)
+        }
+
+        Section("Inside Timeglade") {
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+                ForEach(Self.appShortcuts, id: \.0) { keys, action in
+                    GridRow {
+                        Text(keys).monospaced().foregroundStyle(.secondary)
+                        Text(action)
+                    }
+                }
+            }
+            .font(.callout)
+            .padding(.vertical, 4)
+        }
+    }
+
+    // MARK: Data
+
+    @ViewBuilder private var dataTab: some View {
+        Section("Status") {
+            LabeledContent("Window sampling") { Text(samplingText).foregroundStyle(.secondary) }
+            LabeledContent("Last update") {
+                HStack {
+                    Text(store.health.lastProcessed.map { Fmt.ago($0) } ?? "Not yet").foregroundStyle(.secondary)
+                    Button(store.processing ? "Updating…" : "Update Now") { store.processNow() }
+                        .disabled(store.processing)
+                }
+            }
+            if AppPaths.usesClaudeCode {
+                LabeledContent("Claude Code logs") { Text(claudeText).foregroundStyle(.secondary) }
+            }
+            LabeledContent("GitHub") { Text(githubText).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
+        }
+
+        Section {
+            HStack {
+                Button("Show Data Folder") { NSWorkspace.shared.activateFileViewerSelecting([AppPaths.dataDir]) }
+                Button("Edit Project Rules") { NSWorkspace.shared.open(AppPaths.config) }
+            }
+        } header: {
+            Text("Data")
+        } footer: {
+            Text("Project rules (config.json) say which folders are projects and which window titles count for each. Timeglade reloads them every 10 minutes.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
     }
 
     static let appShortcuts: [(String, String)] = [
@@ -269,12 +318,14 @@ private struct ShortcutRow: View {
 
 @MainActor
 final class SettingsWindowController {
+    private static let contentSize = NSSize(width: 520, height: 560)
     private var window: NSWindow?
-    private let makeView: () -> SettingsView
+    private var tabs: NSTabViewController?
+    private let makeView: (SettingsTab) -> SettingsView
     /// Called when the window opens and closes, so the app can show or hide its Dock icon.
     var onVisibilityChange: () -> Void = {}
 
-    init(makeView: @escaping () -> SettingsView) {
+    init(makeView: @escaping (SettingsTab) -> SettingsView) {
         self.makeView = makeView
     }
 
@@ -282,31 +333,59 @@ final class SettingsWindowController {
 
     func close() { window?.close() }
 
-    func show() {
-        if window == nil {
-            let hosting = NSHostingController(rootView: makeView())
-            hosting.sizingOptions = []          // the window decides the height, not the (long) form
-            let window = NSWindow(contentViewController: hosting)
-            window.title = "Timeglade Settings"
-            window.styleMask = [.titled, .closable, .resizable]
-            window.contentMinSize = NSSize(width: 480, height: 320)
-            window.contentMaxSize = NSSize(width: 480, height: 10_000)
-            window.isReleasedWhenClosed = false
-            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { DispatchQueue.main.async { self?.onVisibilityChange() } }
-            }
-            self.window = window
-        }
+    /// Opens Settings, on `tab` if given.
+    func show(tab: SettingsTab? = nil) {
+        let window = self.window ?? makeWindow()
+        if let tab { tabs?.selectedTabViewItemIndex = tab.rawValue }
         // Every time: on the screen the user is working on, even if Settings was already open elsewhere.
-        if let window {
-            // 680 pt tall, or less on a small screen, so the whole window (title bar included) is on screen.
-            let free = WindowPlacement.pointerScreen?.visibleFrame.height ?? 800
-            window.setContentSize(NSSize(width: 480, height: min(680, free - 80)))
-            WindowPlacement.center(window)
-        }
+        WindowPlacement.center(window)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
         onVisibilityChange()
+    }
+
+    private func makeWindow() -> NSWindow {
+        let tabs = NSTabViewController()
+        tabs.tabStyle = .toolbar
+        // No crossfade: during it AppKit can leave a blurred toolbar-high band over the incoming tab's first rows.
+        tabs.transitionOptions = [.allowUserInteraction]
+        for tab in SettingsTab.allCases {
+            let hosting = NSHostingController(rootView: makeView(tab))
+            hosting.sizingOptions = []          // every tab has the same size; a longer form scrolls
+            hosting.preferredContentSize = Self.contentSize
+            hosting.title = tab.title
+            let item = NSTabViewItem(viewController: hosting)
+            item.label = tab.title
+            item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: tab.title)
+            tabs.addTabViewItem(item)
+        }
+        self.tabs = tabs
+        let window = NSWindow(contentViewController: tabs)
+        window.title = "Timeglade Settings"
+        window.styleMask = [.titled, .closable]
+        window.toolbarStyle = .preference
+        window.isReleasedWhenClosed = false
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { DispatchQueue.main.async { self?.onVisibilityChange() } }
+        }
+        self.window = window
+        return window
+    }
+
+    /// Developer check (`--snapshot-settings folder`): writes each tab to a PNG.
+    func snapshot(to folder: URL) {
+        for tab in SettingsTab.allCases {
+            show(tab: tab)
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+            guard let window else { return }
+            // A real capture of the window: drawing the view by hand misses the toolbar's selected tab. Needs Screen Recording.
+            let capture = Process()
+            capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            capture.arguments = ["-x", "-o", "-l", String(window.windowNumber),
+                                 folder.appendingPathComponent("settings-\(tab.title.lowercased()).png").path]
+            try? capture.run()
+            capture.waitUntilExit()
+        }
     }
 }

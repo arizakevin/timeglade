@@ -1,4 +1,4 @@
-// The About window: who makes Timeglade, how to support it and where to get help.
+// The About tab in Settings: who makes Timeglade, how to support it and where to get help.
 
 import AppKit
 import SwiftUI
@@ -67,8 +67,6 @@ struct AboutView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440)
-        .fixedSize(horizontal: false, vertical: true)
         .onAppear { if Updater.shared.isAvailable { checksForUpdates = Updater.shared.automaticallyChecks } }
     }
 

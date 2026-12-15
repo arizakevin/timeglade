@@ -18,6 +18,17 @@ enum TimegladeMain {
             Snapshot.render(store: store, to: args[i + 1], period: period, history: args.contains("history"))
             exit(0)
         }
+        // `Timeglade --snapshot-settings folder` writes each Settings tab to a PNG and exits.
+        if let i = args.firstIndex(of: "--snapshot-settings"), args.count > i + 1 {
+            _ = NSApplication.shared
+            GlobalShortcut.registerDefaults()
+            let store = Store(), shortcuts = ShortcutCenter(actions: [:])
+            let settings = SettingsWindowController {
+                SettingsView(tab: $0, store: store, shortcuts: shortcuts, openSetup: {}, statusItemVisible: { true })
+            }
+            settings.snapshot(to: URL(fileURLWithPath: args[i + 1]))
+            exit(0)
+        }
         if args.contains("--test-ingest") { SelfTest.ingest(args); exit(0) }
         if args.contains("--test-ticks") { SelfTest.ticks(args); exit(0) }
         if args.contains("--test-live") { SelfTest.live(args); exit(0) }
@@ -68,7 +79,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var store: Store?
     private var controller: StatusItemController?
     private var historyWindow: NSWindow?
-    private var aboutWindow: NSWindow?
     private var shortcuts: ShortcutCenter?
     private var settings: SettingsWindowController?
     private var setup: SetupWindowController?
@@ -114,10 +124,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         shortcuts.apply()
         self.shortcuts = shortcuts
 
-        let settings = SettingsWindowController { [weak self, weak controller] in
-            SettingsView(store: store, shortcuts: shortcuts,
+        let settings = SettingsWindowController { [weak self, weak controller] tab in
+            SettingsView(tab: tab, store: store, shortcuts: shortcuts,
                          openSetup: { self?.openSetup() },
-                         openAbout: { self?.openAbout() },
                          statusItemVisible: { controller?.isStatusItemVisible ?? false })
         }
         settings.onVisibilityChange = { [weak self] in self?.updateActivationPolicy() }
@@ -178,20 +187,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settings?.show()
     }
 
+    /// About is a tab of Settings.
     @objc func openAbout() {
         controller?.closePopover()
-        if aboutWindow == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: AboutView()))
-            w.title = "About Timeglade"
-            w.styleMask = [.titled, .closable]
-            w.isReleasedWhenClosed = false
-            w.delegate = self
-            WindowPlacement.center(w)
-            aboutWindow = w
-        }
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        aboutWindow?.makeKeyAndOrderFront(nil)
+        settings?.show(tab: .about)
     }
 
     /// The same view as the popover, in a resizable window.
@@ -228,7 +227,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Dock icon and menu bar only while one of Timeglade's windows is open; otherwise a menu-bar-only app.
     func updateActivationPolicy() {
         let anyWindow = (historyWindow?.isVisible ?? false) || (settings?.isVisible ?? false) || (setup?.isVisible ?? false)
-            || (aboutWindow?.isVisible ?? false)
         NSApp.setActivationPolicy(anyWindow ? .regular : .accessory)
     }
 

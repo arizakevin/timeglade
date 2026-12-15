@@ -28,7 +28,7 @@ brew install --cask arizakevin/tap/timeglade
 
 Timeglade asks for Accessibility access to read window titles, which is how it tells projects and sites apart. Without it, time is counted by app only. Private browser windows are never recorded, and your history stays on your Mac.
 
-**Your project folders:** Timeglade looks in `~/Development`. If yours are somewhere else, choose Settings › Edit Project Rules and change `roots`.
+**Your project folders:** Timeglade looks in `~/Development`. If yours are somewhere else, choose Settings › Data › Edit Project Rules and change `roots`.
 
 ## Build it yourself
 
