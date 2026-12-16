@@ -317,10 +317,12 @@ private struct ShortcutRow: View {
 }
 
 @MainActor
-final class SettingsWindowController {
+final class SettingsWindowController: NSObject, NSWindowDelegate {
     private static let contentSize = NSSize(width: 520, height: 560)
     private var window: NSWindow?
     private var tabs: NSTabViewController?
+    /// The tab on screen when Settings last closed; it opens there again.
+    private var lastTab = SettingsTab.general
     private let makeView: (SettingsTab) -> SettingsView
     /// Called when the window opens and closes, so the app can show or hide its Dock icon.
     var onVisibilityChange: () -> Void = {}
@@ -360,17 +362,24 @@ final class SettingsWindowController {
             item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: tab.title)
             tabs.addTabViewItem(item)
         }
+        tabs.selectedTabViewItemIndex = lastTab.rawValue
         self.tabs = tabs
         let window = NSWindow(contentViewController: tabs)
         window.title = "Timeglade Settings"
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false
-        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { DispatchQueue.main.async { self?.onVisibilityChange() } }
-        }
+        window.delegate = self
         self.window = window
         return window
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if let index = tabs?.selectedTabViewItemIndex, let tab = SettingsTab(rawValue: index) { lastTab = tab }
+        window?.discardContentAfterClose()
+        window = nil
+        tabs = nil
+        DispatchQueue.main.async { [weak self] in self?.onVisibilityChange() }
     }
 
     /// Developer check (`--snapshot-settings folder`): writes each tab to a PNG.

@@ -338,6 +338,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        window?.discardContentAfterClose()
         window = nil
         DispatchQueue.main.async { [weak self] in self?.onClose() }
     }
