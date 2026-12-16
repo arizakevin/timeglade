@@ -18,16 +18,12 @@ enum Period: String, CaseIterable, Identifiable {
 /// What the lists show: your projects (the dev lens) or everything you did on the computer.
 enum Lens: String, CaseIterable, Identifiable {
     case projects, apps, sites, pages, meetings, github
-    /// Claude usage limits: shown only when Settings › Claude is on. Not a tracked data source, so it has no switch in Tracking.
-    case claude
     var id: String { rawValue }
-    /// The tabs backed by tracked data (the ones Settings › Tracking can hide).
-    static var tracked: [Lens] { allCases.filter { $0 != .claude } }
     var title: String {
-        switch self { case .projects: "Projects"; case .apps: "Apps"; case .sites: "Sites"; case .pages: "Pages"; case .meetings: "Meetings"; case .github: "GitHub"; case .claude: "Claude" }
+        switch self { case .projects: "Projects"; case .apps: "Apps"; case .sites: "Sites"; case .pages: "Pages"; case .meetings: "Meetings"; case .github: "GitHub" }
     }
     var usageKind: String? {
-        switch self { case .projects, .github, .meetings, .claude: nil; case .apps: "app"; case .sites: "site"; case .pages: "page" }
+        switch self { case .projects, .github, .meetings: nil; case .apps: "app"; case .sites: "site"; case .pages: "page" }
     }
 }
 

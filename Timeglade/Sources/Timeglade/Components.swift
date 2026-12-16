@@ -241,7 +241,7 @@ struct UsageList: View {
         case .apps: AppIconView(name: r.label, size: 20)
         case .sites: SiteIconView(label: r.label, size: 20)
         case .pages: SiteIconView(label: r.detail ?? r.label, size: 20)
-        case .projects, .github, .meetings, .claude: ProjectIconView(name: r.label, size: 20)
+        case .projects, .github, .meetings: ProjectIconView(name: r.label, size: 20)
         }
     }
 
@@ -342,7 +342,6 @@ extension Lens {
         case .pages: "doc.text"
         case .meetings: "video"
         case .github: "chevron.left.forwardslash.chevron.right"
-        case .claude: "gauge.with.dots.needle.50percent"
         }
     }
 }

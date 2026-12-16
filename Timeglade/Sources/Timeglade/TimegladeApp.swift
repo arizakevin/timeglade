@@ -29,11 +29,6 @@ enum TimegladeMain {
             settings.snapshot(to: URL(fileURLWithPath: args[i + 1]))
             exit(0)
         }
-        // `Timeglade --snapshot-limits out.png <data folder> <command>` renders the Claude limits panel to a PNG and exits.
-        if let i = args.firstIndex(of: "--snapshot-limits"), args.count > i + 3 {
-            Snapshot.renderLimits(to: args[i + 1], stateDir: args[i + 2], command: args[i + 3])
-            exit(0)
-        }
         if args.contains("--test-ingest") { SelfTest.ingest(args); exit(0) }
         if args.contains("--test-ticks") { SelfTest.ticks(args); exit(0) }
         if args.contains("--test-live") { SelfTest.live(args); exit(0) }
@@ -83,7 +78,6 @@ enum TimegladeMain {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var engine: Engine?
     private var store: Store?
-    private let limits = ClaudeLimits()
     private var controller: StatusItemController?
     private var historyWindow: NSWindow?
     private var shortcuts: ShortcutCenter?
@@ -117,10 +111,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let controller = StatusItemController(
             symbol: "timer", title: " " + store.todayText, size: NSSize(width: 380, height: 580),
-            content: MainView(store: store, limits: limits, onPopOut: { [weak self] in self?.openWindow() },
+            content: MainView(store: store, onPopOut: { [weak self] in self?.openWindow() },
                               onSettings: { [weak self] in self?.openSettings() }),
             makeMenu: { [weak self] in self?.buildMenu() ?? NSMenu() })
-        controller.onWillShow = { [limits] in store.refresh(); limits.refresh() }
+        controller.onWillShow = { store.refresh() }
         self.controller = controller
 
         // Global shortcuts (⌃⌥⌘T panel, ⌃⌥⇧⌘T window by default; editable in Settings).
@@ -134,8 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let settings = SettingsWindowController { [weak self, weak controller] tab in
             SettingsView(tab: tab, store: store, shortcuts: shortcuts,
                          openSetup: { self?.openSetup() },
-                         statusItemVisible: { controller?.isStatusItemVisible ?? false },
-                         limits: self?.limits)
+                         statusItemVisible: { controller?.isStatusItemVisible ?? false })
         }
         settings.onVisibilityChange = { [weak self] in self?.updateActivationPolicy() }
         self.settings = settings
@@ -147,13 +140,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         installMainMenu()
 
-        // Today's time, plus the Claude limit when that is turned on (Settings › Claude).
-        Publishers.Merge3(store.$todayTotal.map { _ in () },
-                          limits.$state.map { _ in () },
-                          NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in () })
-            .receive(on: RunLoop.main)
-            .sink { [weak self] in self?.updateTitle() }
-            .store(in: &bag)
+        store.$todayTotal.receive(on: RunLoop.main).sink { [weak controller, weak store] _ in
+            controller?.setTitle(store?.todayText ?? "")
+        }.store(in: &bag)
 
         // Developer check: TIMEGLADE_DEBUG_OPEN=<tab> opens the window on that tab at launch (used to measure CPU per tab).
         if let name = ProcessInfo.processInfo.environment["TIMEGLADE_DEBUG_OPEN"], let lens = Lens(rawValue: name) {
@@ -164,12 +153,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // At login stay quiet in the menu bar.
             DispatchQueue.main.async { [weak self] in self?.showMainOrSetup() }
         }
-    }
-
-    private func updateTitle() {
-        guard let store, let controller else { return }
-        let extra = limits.menuBarText
-        controller.setTitle([store.todayText, extra].filter { !$0.isEmpty }.joined(separator: " · "))
     }
 
     func applicationWillTerminate(_ notification: Notification) { engine?.shutdown() }
@@ -218,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if historyWindow == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 760),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.contentView = glassBacked(MainView(store: store, windowed: true, limits: limits, onSettings: { [weak self] in self?.openSettings() }),
+            w.contentView = glassBacked(MainView(store: store, windowed: true, onSettings: { [weak self] in self?.openSettings() }),
                                         size: NSSize(width: 760, height: 760), radius: 0)
             w.titlebarAppearsTransparent = true
             w.isOpaque = false
