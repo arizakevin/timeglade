@@ -158,7 +158,7 @@ private struct TrackStep: View {
                        compact: true)
             ScrollView {
                 VStack(spacing: 6) {
-                    ForEach(Lens.allCases) { lens in
+                    ForEach(Lens.tracked) { lens in
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(lens.title).fontWeight(.semibold)
@@ -189,6 +189,7 @@ private struct TrackStep: View {
         case .pages: "Time per page title (in the window)."
         case .meetings: "Calls, calendar and messaging. Checks whether the microphone is in use; that needs no permission."
         case .github: "Commits, pull requests and reviews, through the GitHub CLI (gh) you're already signed in with."
+        case .claude: "Claude plan usage limits, from claude-handoff."
         }
     }
 }

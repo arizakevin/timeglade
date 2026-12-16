@@ -59,6 +59,26 @@ Each 30 s slot gets exactly one label, so totals never double count:
 
 "Claude worked" in the app is all agent time on a project, even when it overlaps your own.
 
+## Claude usage limits (optional)
+
+Off by default. Turn it on in Settings › Claude. Timeglade then adds a Claude tab with a gauge per plan limit (5-hour,
+weekly, weekly per model) and its reset time, when the hand-off level comes at the current pace (or that the reset
+comes first), and a chart of the last hours with the projected lines toward the warn and hand-off levels, for all
+limits or one. With more than one account there is an account picker; it starts on the most recently updated account,
+and accounts whose latest reading is from before a limit reset are marked "old reading". The menu bar can also show the highest
+limit (`5h 51%`) or only a warning sign from the warn level on.
+
+Timeglade doesn't measure usage itself. It reads what the `claude-handoff` shell tool saves, and changes nothing:
+- the data folder (default `~/.local/state/claude-handoff`): `latest/<account>.json`, the newest reading per account,
+  `{updated_at, account, profile, source, windows: [{label, pct, resets_at}]}`, and `history.jsonl`, one reading per
+  line, `{t, account, ...}`. Times are Unix seconds.
+- the command (default `~/.local/bin/claude-handoff`): `claude-handoff project` prints the pace (% per hour), the
+  estimated value now and the projected times to each threshold. Timeglade runs it once a minute per selected account,
+  with `CLAUDE_HANDOFF_ACCOUNT` and `CLAUDE_HANDOFF_STATE` set.
+
+Both paths can be changed in Settings › Claude. Without the command Timeglade shows the last readings and no pace.
+When neither exists, or there are no readings yet, it says so and does nothing else.
+
 ## Install / rebuild
 
 ```bash
@@ -118,6 +138,7 @@ TIMEGLADE_DATA_DIR=/tmp/x timeglade --test-ingest --compare old.db   # parse all
 timeglade --test-live 40                                           # run the engine for 40 s and print what it recorded
 timeglade --snapshot out.png week                                  # render the popover to a PNG
 timeglade --snapshot-settings /tmp/settings                         # capture each Settings tab (needs Screen Recording; the folder must exist)
+timeglade --snapshot-limits out.png ~/.local/state/claude-handoff ~/.local/bin/claude-handoff   # capture the Claude limits panel (Screen Recording)
 timeglade --test-periods                                           # check calendar and rolling date ranges
 # check the shortcut fields; runs the bare binary, so the app's own shortcuts stay as they are
 DYLD_FRAMEWORK_PATH=.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64 .build/release/Timeglade --test-shortcuts

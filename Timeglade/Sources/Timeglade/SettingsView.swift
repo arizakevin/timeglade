@@ -3,7 +3,7 @@ import ServiceManagement
 import SwiftUI
 
 enum SettingsTab: Int, CaseIterable {
-    case general, tracking, profiles, shortcuts, data, about
+    case general, tracking, profiles, shortcuts, data, claude, about
 
     var title: String {
         switch self {
@@ -12,6 +12,7 @@ enum SettingsTab: Int, CaseIterable {
         case .profiles: "Profiles"
         case .shortcuts: "Shortcuts"
         case .data: "Data"
+        case .claude: "Claude"
         case .about: "About"
         }
     }
@@ -23,6 +24,7 @@ enum SettingsTab: Int, CaseIterable {
         case .profiles: "person.crop.circle"
         case .shortcuts: "keyboard"
         case .data: "externaldrive"
+        case .claude: "gauge.with.dots.needle.50percent"
         case .about: "info.circle"
         }
     }
@@ -36,8 +38,14 @@ struct SettingsView: View {
     let openSetup: () -> Void
     /// Whether the menu-bar icon is on screen (set by the app delegate).
     let statusItemVisible: () -> Bool
+    /// Claude usage limits, for the status line in the Claude tab.
+    var limits: ClaudeLimits? = nil
 
     @AppStorage(ShortcutHints.key) private var showHints = true
+    @AppStorage(LimitsSettings.enabledKey) private var limitsEnabled = false
+    @AppStorage(LimitsSettings.menuBarKey) private var limitsMenuBar = LimitsSettings.MenuBarStyle.off.rawValue
+    @AppStorage(LimitsSettings.commandKey) private var limitsCommand = LimitsSettings.defaultCommand
+    @AppStorage(LimitsSettings.stateDirKey) private var limitsStateDir = LimitsSettings.defaultStateDir
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var accessibility = WindowSampler.accessibilityTrusted
     @State private var iconVisible = true
@@ -63,8 +71,48 @@ struct SettingsView: View {
             Form { dataTab }
                 .formStyle(.grouped)
                 .onAppear { if store.isVisible(.github), case .idle = store.github { store.loadGitHub() } }
+        case .claude: Form { claudeTab }.formStyle(.grouped)
         case .about: AboutView()
         }
+    }
+
+    // MARK: Claude
+
+    @ViewBuilder private var claudeTab: some View {
+        Section {
+            Toggle(isOn: $limitsEnabled) {
+                Text("Show Claude usage limits")
+                Text("Adds a Claude tab with a gauge per plan limit, a chart of the last hours and when the hand-off level comes.")
+            }
+            Picker(selection: $limitsMenuBar) {
+                ForEach(LimitsSettings.MenuBarStyle.allCases) { Text($0.title).tag($0.rawValue) }
+            } label: {
+                Text("In the menu bar")
+                Text("Next to today's time. The warning sign shows from the warn level on.")
+            }
+            .disabled(!limitsEnabled)
+            if limitsEnabled, let limits {
+                LabeledContent("Status") { LimitsStatusText(limits: limits) }
+            }
+        } footer: {
+            Text("Off by default. Timeglade only reads what claude-handoff saves; it changes nothing.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+
+        Section {
+            TextField("Command", text: $limitsCommand, prompt: Text(LimitsSettings.defaultCommand))
+            TextField("Data folder", text: $limitsStateDir, prompt: Text(LimitsSettings.defaultStateDir))
+            Button("Use Defaults") {
+                limitsCommand = LimitsSettings.defaultCommand
+                limitsStateDir = LimitsSettings.defaultStateDir
+            }
+        } header: {
+            Text("claude-handoff")
+        } footer: {
+            Text("The command gives the pace and projected times (claude-handoff project). The data folder holds latest/*.json and history.jsonl. Without the command, Timeglade still shows the last readings.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .disabled(!limitsEnabled)
     }
 
     // MARK: General
@@ -124,7 +172,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var trackingTab: some View {
         Section {
-            ForEach(Lens.allCases) { lens in
+            ForEach(Lens.tracked) { lens in
                 Toggle(isOn: Binding(get: { store.isVisible(lens) }, set: { store.setVisible(lens, $0) })) {
                     Text(lens.title)
                     Text(Self.stops(lens))
@@ -234,6 +282,7 @@ struct SettingsView: View {
         case .pages: "Hiding it stops recording page titles. Shown in the window only."
         case .meetings: "Hiding it stops checking whether your microphone is in use."
         case .github: "Hiding it stops asking GitHub for your activity."
+        case .claude: "Shown when Settings › Claude is on."
         }
     }
 

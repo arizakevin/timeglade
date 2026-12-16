@@ -62,7 +62,7 @@ final class Store: ObservableObject {
     /// Hidden tabs (switched off in Settings). Their data sources stop; what was collected is kept.
     @Published private(set) var hiddenLenses: Set<Lens> = Set(EngineConfig.load().hiddenLenses.compactMap { Lens(rawValue: $0) })
 
-    var visibleLenses: [Lens] { Lens.allCases.filter { !hiddenLenses.contains($0) } }
+    var visibleLenses: [Lens] { Lens.tracked.filter { !hiddenLenses.contains($0) } + (LimitsSettings.enabled ? [.claude] : []) }
     func isVisible(_ lens: Lens) -> Bool { !hiddenLenses.contains(lens) }
 
     /// The time in the menu bar comes from project time, so it goes away with the Projects tab.
@@ -72,7 +72,7 @@ final class Store: ObservableObject {
     func setVisible(_ lens: Lens, _ visible: Bool) {
         var hidden = hiddenLenses
         if visible { hidden.remove(lens) } else { hidden.insert(lens) }
-        guard hidden.count < Lens.allCases.count else { return }          // never hide every tab
+        guard hidden.count < Lens.tracked.count else { return }          // never hide every tab
         hiddenLenses = hidden
         var cfg = EngineConfig.load()
         cfg.hiddenLenses = hidden.map(\.rawValue).sorted()
@@ -104,7 +104,7 @@ final class Store: ObservableObject {
         return RefreshResult(
             today: today, activeProfile: active, summary: loader.summary(period),
             meetings: lens == .meetings ? loader.meetings(period) : nil,
-            usage: [.projects, .github, .meetings].contains(lens) ? nil : loader.usage(period, lens: lens),
+            usage: [.projects, .github, .meetings, .claude].contains(lens) ? nil : loader.usage(period, lens: lens),
             lastProcessed: loader.lastSync())
     }
 

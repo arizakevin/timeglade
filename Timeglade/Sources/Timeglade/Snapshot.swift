@@ -20,4 +20,35 @@ enum Snapshot {
         try? png.write(to: URL(fileURLWithPath: path))
         print("wrote \(path)")
     }
+
+    /// The Claude tab as it looks in the menu-bar panel.
+    @MainActor
+    static func renderLimits(to path: String, stateDir: String, command: String) {
+        let limits = ClaudeLimits(autoStart: false)
+        limits.loadNow(command: command, stateDir: stateDir)
+        let view = VStack(alignment: .leading, spacing: 12) {
+            LensBar(selection: .constant(.claude), lenses: Lens.tracked.filter { $0 != .pages } + [.claude])
+            Divider().opacity(0.5)
+            LimitsDetail(limits: limits)
+        }
+        .padding(16)
+        .frame(width: 380)
+        .background(Color(nsColor: .windowBackgroundColor))
+        // A real window and a window capture (needs Screen Recording): ImageRenderer can't draw AppKit-backed pickers.
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.accessory)
+        let hosting = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
+        let size = hosting.fittingSize
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: 80, y: 80), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+        let capture = Process()
+        capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        capture.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+        try? capture.run()
+        capture.waitUntilExit()
+        print("wrote \(path)")
+    }
 }
