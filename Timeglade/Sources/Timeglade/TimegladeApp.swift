@@ -43,6 +43,7 @@ enum TimegladeMain {
             print(ok ? "imported" : "not imported")
             exit(ok ? 0 : 1)
         }
+        if args.contains("--test-shortcuts") { exit(ShortcutTest.run() ? 0 : 1) }
         if args.contains("--test-periods") { exit(PeriodTest.run() ? 0 : 1) }
 
 

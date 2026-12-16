@@ -100,15 +100,23 @@ struct KeyCombo: Equatable {
 final class ShortcutCenter {
     /// Shortcuts that are on but could not be registered (another app already uses the combination).
     private(set) var conflicts: Set<GlobalShortcut> = []
+    /// The shortcut whose field is waiting for a new combination. One at a time.
+    private(set) var recording: GlobalShortcut?
+    /// The last key press had no ⌘, ⌥ or ⌃.
+    private(set) var rejected = false
 
     @ObservationIgnored private var hotKeys: [GlobalShortcut: HotKey] = [:]
     @ObservationIgnored private let actions: [GlobalShortcut: () -> Void]
+    @ObservationIgnored private var keyMonitor: Any?
+    @ObservationIgnored private var focusObserver: Any?
 
     init(actions: [GlobalShortcut: () -> Void]) {
         self.actions = actions
     }
 
+    /// Also ends any recording, so a reset or the on/off switch never leaves a field waiting for keys.
     func apply() {
+        endRecording()
         hotKeys.removeAll() // HotKey unregisters on deinit
         var failed: Set<GlobalShortcut> = []
         let defaults = UserDefaults.standard
@@ -127,9 +135,46 @@ final class ShortcutCenter {
         Log.shortcuts.notice("Global shortcuts on: \(on, privacy: .public); taken by another app: \(failed.map(\.rawValue).sorted().joined(separator: ", "), privacy: .public)")
     }
 
-    /// While recording a new shortcut, the old ones must not fire.
-    func suspend() {
-        hotKeys.removeAll()
+    /// Waits for a new combination for `shortcut`. Esc, or leaving the window, cancels.
+    func startRecording(_ shortcut: GlobalShortcut) {
+        endRecording()
+        recording = shortcut
+        hotKeys.removeAll() // while recording, the old shortcuts must not fire
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.record(event) }
+            return nil
+        }
+        focusObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stopRecording() }
+        }
+    }
+
+    /// Ends the recording and turns the shortcuts back on.
+    func stopRecording() {
+        if recording != nil { apply() }
+    }
+
+    func record(_ event: NSEvent) {
+        guard let recording else { return }
+        if Int(event.keyCode) == kVK_Escape {
+            stopRecording()
+        } else if let combo = KeyCombo(event: event) {
+            recording.store(combo)
+            stopRecording()
+        } else {
+            rejected = true
+            NSSound.beep()
+        }
+    }
+
+    private func endRecording() {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        if let focusObserver { NotificationCenter.default.removeObserver(focusObserver) }
+        keyMonitor = nil
+        focusObserver = nil
+        recording = nil
+        rejected = false
     }
 }
 
@@ -164,9 +209,6 @@ struct ShortcutRecorder: View {
     let shortcut: GlobalShortcut
     let center: ShortcutCenter
     @AppStorage private var display: String
-    @State private var recording = false
-    @State private var monitor: Any?
-    @State private var rejected = false
 
     init(shortcut: GlobalShortcut, center: ShortcutCenter) {
         self.shortcut = shortcut
@@ -174,42 +216,17 @@ struct ShortcutRecorder: View {
         _display = AppStorage(wrappedValue: "", shortcut.displayKey)
     }
 
+    private var recording: Bool { center.recording == shortcut }
+
     var body: some View {
         Button {
-            recording ? stop() : start()
+            recording ? center.stopRecording() : center.startRecording(shortcut)
         } label: {
-            Text(recording ? (rejected ? "Add ⌘, ⌥ or ⌃" : "Type shortcut…") : display)
+            Text(recording ? (center.rejected ? "Add ⌘, ⌥ or ⌃" : "Type shortcut…") : display)
                 .monospacedDigit()
                 .frame(minWidth: 96)
         }
         .help("Click, then press the new shortcut. Esc cancels.")
-        .onDisappear { stop() }
-    }
-
-    private func start() {
-        recording = true
-        rejected = false
-        center.suspend()
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if Int(event.keyCode) == kVK_Escape {
-                stop()
-            } else if let combo = KeyCombo(event: event) {
-                shortcut.store(combo)
-                stop()
-            } else {
-                rejected = true
-                NSSound.beep()
-            }
-            return nil
-        }
-    }
-
-    private func stop() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-        if recording {
-            recording = false
-            center.apply()
-        }
+        .onDisappear { if recording { center.stopRecording() } }
     }
 }

@@ -119,4 +119,6 @@ timeglade --test-live 40                                           # run the eng
 timeglade --snapshot out.png week                                  # render the popover to a PNG
 timeglade --snapshot-settings /tmp/settings                         # capture each Settings tab (needs Screen Recording; the folder must exist)
 timeglade --test-periods                                           # check calendar and rolling date ranges
+# check the shortcut fields; runs the bare binary, so the app's own shortcuts stay as they are
+DYLD_FRAMEWORK_PATH=.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64 .build/release/Timeglade --test-shortcuts
 ```
